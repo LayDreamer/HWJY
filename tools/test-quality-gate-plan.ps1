@@ -196,13 +196,15 @@ function Assert-PlanEntryPoint {
     } finally { $process.Dispose() }
     $output = [IO.File]::ReadAllText($outputPath)
     if ($output -notmatch "(?m)^mode=$ExpectedMode\r?$") { throw "$Name wrote unexpected GitHub output: $output" }
-    $expectedRouting = if ($ExpectedMode -eq 'docs') { 'false' } else { 'true' }
+    $expectedRouting = if ($ExpectedMode -eq 'full') { 'true' } else { 'false' }
     if ($output -notmatch "(?m)^routing_tests=$expectedRouting\r?$") { throw "$Name wrote unexpected routing test output: $output" }
     $summary = if (Test-Path -LiteralPath $summaryPath) { [IO.File]::ReadAllText($summaryPath) } else { '' }
     if ($ExpectedMode -eq 'docs' -and $ExpectSuccess) {
         if (!$summary.Contains('Documentation diff checks passed.') -or !$summary.Contains('were not run')) {
             throw "$Name did not accurately report documentation-only verification."
         }
+    } elseif ($ExpectedMode -in @('frontend', 'backend')) {
+        if (!$summary.Contains("Scoped verification: $ExpectedMode")) { throw "$Name omitted the scope." }
     } elseif ($ExpectSuccess) {
         if (!$summary.Contains('Full verification is required.') -or $summary.Contains('checks passed')) {
             throw "$Name did not accurately report that full verification remains required."
@@ -235,7 +237,39 @@ try {
         Assert-Plan -Name "documentation: $path" -Expected docs -EventName pull_request -Event (New-PullRequestEvent $base $head)
     }
 
+    $ui = 'ui/zhontai.ui.admin.vue3'
+    $page = "$ui/src/views/admin/dict/index.vue"
+    $service = 'src/modules/admin/ZhonTai.Admin/Services/Dict/DictService.cs'
+    foreach ($case in @(
+        @{ Mode = 'frontend'; Files = @($page, 'README.md', "$ui/src/theme/main.scss") },
+        @{ Mode = 'frontend'; Files = @("$ui/src/views/company/orders/index.vue") },
+        @{ Mode = 'backend'; Files = @($service, 'docs/example.md') },
+        @{ Mode = 'backend'; Files = @('src/modules/company/Order/Services/Order.cs') },
+        @{ Mode = 'full'; Files = @($page, $service) },
+        @{ Mode = 'full'; Files = @($page, "$ui/pnpm-lock.yaml") },
+        @{ Mode = 'full'; Files = @($service, 'src/modules/company/Order/Order.csproj') }
+    )) {
+        New-TestBranch $base
+        foreach ($path in $case.Files) { Write-TestFile $path "scoped change`n" }
+        $head = New-TestCommit
+        Assert-Plan -Name "PR: $($case.Files)" -Expected $case.Mode -EventName pull_request -Event (New-PullRequestEvent $base $head) -ExpectedRouting $false
+        Assert-Plan -Name "push: $($case.Files)" -Expected $case.Mode -EventName push -Event (New-PushEvent $base $head)
+        if ($case.Mode -ne 'full') {
+            Assert-PlanEntryPoint -Name "scoped CLI $head" -EventName pull_request -Event (New-PullRequestEvent $base $head) -ExpectedMode $case.Mode
+        }
+        if ($case.Files -contains $page -and $case.Mode -eq 'frontend') {
+            Invoke-TestGit @('mv', '--', $page, "$ui/src/views/admin/dict/renamed.vue") | Out-Null
+            $renamed = New-TestCommit
+            Assert-Plan -Name 'renamed menu view requires backend seed validation' -Expected full -EventName pull_request -Event (New-PullRequestEvent $head $renamed)
+        }
+    }
+    Assert-Plan -Name 'nightly full' -Expected full -EventName schedule -Event @{} -ExpectedRouting $true
+    Assert-Plan -Name 'version tag full' -Expected full -EventName push -Event @{ ref = 'refs/tags/v1.0.0'; before = $base; after = $head }
+
     $codePaths = @(
+        "$ui/src/views/admin/login/index.vue", "$ui/package.json", "$ui/src/api/index.ts",
+        'src/modules/admin/ZhonTai.Admin/Services/Auth/AuthService.cs', 'src/modules/company/Order/Contracts/Order.cs',
+        'src/modules/company/Order/Services/Order.csproj', 'src/platform/Example.cs',
         'src/Auth.cs', 'src/Permissions.cs', 'database/002.sql', 'tools/run-quality-gate.ps1',
         'tools/quality-gate-plan.ps1', 'tools/test-quality-gate-plan.ps1',
         '.github/workflows/quality-gate.yml', 'config.json', 'pnpm-lock.yaml',
