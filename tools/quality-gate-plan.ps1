@@ -39,6 +39,17 @@ function Test-QualityGateDocumentationPath {
     return $Path -cmatch '\A(?:README[^/]*\.md|CHANGELOG\.md|CONTRIBUTING\.md|SECURITY\.md|docs/(?:[^/]+/)*[^/]+\.md|ui/(?:[^/]+/)*README[^/]*\.md|tools/QUALITY-GATE\.md)\z'
 }
 
+function Get-CodeScope([string]$Path) {
+    # Only known, single-stack changes may skip the other toolchain and dependency audit.
+    if ($Path -cmatch '\Aui/zhontai\.ui\.admin\.vue3/(?:src/(?:views/(?:admin/(?:dict|logs|print-template|workbench)|error|company)|assets|theme|i18n)/.+\.(?:vue|ts|js|scss|css|less|png|svg|jpg|webp)|tests/[^/]+\.test\.mjs)\z') {
+        return 'frontend'
+    }
+    if ($Path -cmatch '\Asrc/modules/(?:admin/ZhonTai\.Admin/Services/(?:Dict|DictType|PrintTemplate|SearchTemplate|LoginLog|OperationLog)|company/[^/]+/(?:Services|Repositories|Tests))/.+\.cs\z') {
+        return 'backend'
+    }
+    return 'full'
+}
+
 function Get-QualityGatePlan {
     param(
         [string]$EventName,
@@ -97,7 +108,21 @@ function Get-QualityGatePlan {
             $plan.Reason = 'Every changed path is on the documentation whitelist.'
             return $plan
         }
-        $plan.Reason = 'Code, configuration, automation or unrecognized paths require full verification.'
+        $scopes = @($codePaths | ForEach-Object { Get-CodeScope $_ } | Sort-Object -Unique)
+        if ($scopes.Count -eq 1 -and $scopes[0] -in @('frontend', 'backend')) {
+            # Backend MenuSeedTests checks the existence of Vue pages, including renamed pages.
+            if ($scopes[0] -eq 'frontend') {
+                $removed = Invoke-QualityGateGit $RepositoryRoot @('diff', '--quiet', '--no-renames', '--diff-filter=D', $base, $head, '--', 'ui/zhontai.ui.admin.vue3/src/views/')
+                if ($removed.ExitCode -ne 0) {
+                    $plan.Reason = 'Cannot rule out a removed view referenced by menu seeds.'
+                    return $plan
+                }
+            }
+            $plan.Mode = $scopes[0]
+            $plan.Reason = "Only $($plan.Mode) files and optional documentation changed."
+            return $plan
+        }
+        $plan.Reason = 'Shared, mixed or unrecognized changes require full verification.'
         if ($EventName -ne 'push' -or !$GitHubApi -or $Repository -notmatch '\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z') { return $plan }
 
         $parents = Invoke-QualityGateGit $RepositoryRoot @('rev-list', '--parents', '-n', '1', $head)
@@ -248,6 +273,8 @@ if ($plan.Mode -eq 'docs') {
     $check = Invoke-QualityGateGit $RepositoryRoot @('diff', '--check', $plan.Base, $plan.Head, '--')
     if ($check.ExitCode -ne 0) { throw ('Documentation diff check failed: ' + $check.Output) }
     $summary = "### Documentation verification`n`nDocumentation diff checks passed. Full verification and dependency audit were not run for this documentation-only change.`n"
+} elseif ($plan.Mode -in @('frontend', 'backend')) {
+    $summary = "### Scoped verification: $($plan.Mode)`n`n$($plan.Reason) No separate dependency audit or reusable full verification proof.`n"
 } elseif ($plan.Mode -eq 'reuse') {
     $summary = "### Reused verification`n`nThis merged tree was already verified by [the successful pull request run]($($plan.SourceRun)). Full verification and dependency audit were not rerun in this push job.`n"
 } else {

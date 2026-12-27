@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('Full', 'Local')][string]$Mode = 'Full', [switch]$NoRestore,
+param([ValidateSet('Full', 'Local')][string]$Mode = 'Local', [switch]$NoRestore,
     [switch]$ManagedMySql, [string]$MySqlBinaryDirectory, [string]$MySqlWorkingDirectory)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent

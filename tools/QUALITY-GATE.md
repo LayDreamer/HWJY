@@ -3,16 +3,19 @@
 验收平台为 Windows。前置环境：.NET 10 SDK、pnpm 11.25.0，推荐使用与 CI 一致的 Node.js 24；其他受支持的 Node 版本见前端 `package.json` 的 `engines`。前端依赖通过 `pnpm install --frozen-lockfile` 安装，后端通过 `dotnet restore src/ZhonTai.sln` 恢复。命令从仓库根目录运行。
 
 ```powershell
-# 完整检查：默认模式，发布前使用
+# 发布前显式选择完整检查，依赖审计另行执行
 pwsh -NoProfile -File tools/run-quality-gate.ps1 -Mode Full
+pwsh -NoProfile -File tools/run-dependency-audit.ps1
 
-# 无 MySQL 的本地检查：不能作为发布验收结果
-pwsh -NoProfile -File tools/run-quality-gate.ps1 -Mode Local
+# 默认 Local，两端均检查，不启动 MySQL。可以只选其中一端
+pwsh -NoProfile -File tools/run-quality-gate.ps1
+pwsh -NoProfile -File tools/run-quality-gate.ps1 -Scope Frontend
+pwsh -NoProfile -File tools/run-quality-gate.ps1 -Scope Backend
 
 # 已恢复依赖时可追加 -NoRestore
 ```
 
-统一入口执行 Gate 报告解析自测、后端 Release 构建与验收、前端 Lint、Vue 类型检查、Node 回归测试和 Vite 构建。日志与每次独立的 TRX 报告保存在 `artifacts/quality/`。单独运行后端使用 `tools/run-p0-gate.ps1`，参数相同。
+两端均检查时，统一入口执行 Gate 报告解析自测、后端 Release 构建与验收、前端 Lint、Vue 类型检查、Node 回归测试和 Vite 构建。日志与每次独立的 TRX 报告保存在 `artifacts/quality/`。后端入口 `tools/run-p0-gate.ps1` 也默认使用 Local。Local 或只检查一端的结果不能作为完整发布验收。已有自动化如依赖原先的默认完整检查，需显式传入 `-Mode Full`。
 
 前端构建入口只清理经路径校验的本项目 `dist` 生成目录，并拒绝符号链接，防止旧依赖的历史 chunk 或压缩文件混入发布产物。
 
@@ -91,15 +94,19 @@ pwsh -NoProfile -File tools/test-mysql-isolation.ps1 -MySqlBinaryDirectory 'D:/t
 
 ## CI
 
-`.github/workflows/quality-gate.yml` 始终响应 PR、`main/master/dev` 推送和手动触发，在 `windows-latest` 报告现有必需检查 **Full Quality Gate**。该名称为兼容已有分支保护而保留，实际执行范围以运行摘要为准：
+`.github/workflows/quality-gate.yml` 响应 PR、`main/master/dev` 推送、`v*` 标签推送、手动触发及每日定时任务（北京时间 02:23）。在 `windows-latest` 报告现有必需检查 **Full Quality Gate**，实际执行范围以运行摘要为准。定时、版本标签和手动运行均执行 Full 和依赖审计。推送标签触发的是检查，发布前应确认检查通过。
 
 | 模式 | 适用条件 | 实际检查 |
 | --- | --- | --- |
+| `frontend` | 普通业务页面、主题、静态资源、国际化或前端测试 | 仅安装前端依赖，运行 ESLint、类型检查、测试和构建。警告仅提示 |
+| `backend` | 指定后台服务、企业模块的 Services、Repositories 或 Tests 下的 C# 变更 | 仅恢复后端依赖，执行 Release 构建、P0 测试及隔离 MySQL 验收 |
 | `docs` | 变更仅涉及下述文档白名单 | 对完整变更范围执行 `git diff --check`；不恢复开发依赖、不启动 MySQL、不运行后端或前端构建及依赖审计 |
 | `reuse` | 主分支收到普通 PR 合并，且合并内容和成功验收证据均可严格核实 | 复用原 PR 已完成的 Full 与依赖审计；摘要提供来源运行链接，不声称本轮重新运行了 Full |
 | `full` | 其他代码或配置变更、手动触发，或无法可靠判断轻量条件 | 完整质量入口及高危/严重依赖审计；分流脚本或本工作流变更、手动运行或范围无法判断时再执行分流回归 |
 
-文档白名单为根目录 `README*.md`、`CHANGELOG.md`、`CONTRIBUTING.md`、`SECURITY.md`，`docs/` 下的 Markdown，`ui/` 下的 `README*.md`，以及 `tools/QUALITY-GATE.md`。`AGENTS.md`、`SKILL.md`、工作流、脚本、认证、权限、数据库、配置、依赖和未知路径仍走 Full；混合变更也走 Full。比较范围包括删除及重命名前的路径，不只检查最后一次提交。新增文档位置不在白名单时保守执行 Full。
+文档白名单为根目录 `README*.md`、`CHANGELOG.md`、`CONTRIBUTING.md`、`SECURITY.md`，`docs/` 下的 Markdown，`ui/` 下的 `README*.md`，以及 `tools/QUALITY-GATE.md`。单端改动可以附带这些文档。单端模式不单独执行依赖审计，不生成 Full 复用证明。具体路径见 `tools/quality-gate-plan.ps1` 的 `Get-CodeScope`。
+
+前后端混改、删除或重命名视图、认证权限核心代码、接口契约、数据库、依赖、工作流、配置及未知路径仍走 Full。比较范围包括删除及重命名前的路径，不只检查最后一次提交。现有后端测试入口运行 Admin 测试项目的 P0 用例，企业模块新增独立测试项目时需另外接入。
 
 主分支去重仅接受可核实的普通双父合并：推送前提交必须为第一父，第二父须为本仓已合并 PR 的 head，第一父已包含在该 head 中，且最终文件树与 head 文件树一致。还需核实该 head 在本仓本工作流上的最新 PR 运行成功，**Run full quality gate** 和 **Audit high and critical dependencies** 两步均实际成功，证据在 24 小时内，且成功步骤记录的已验证源码树与合并树完全一致。该源码树只在 Full 和审计通过、工作树无未提交源码变更时记录，兼容 GitHub 在 PR 合并后返回空关联列表的情况。文档轻量运行的绿色状态不能作为 Full 证明。旧运行没有源码树记录时，以及 Squash/rebase、批量推送、未覆盖的主线变化、过期证明、API 错误或证据不足时均回退 Full；手动触发始终 Full。工作流仅增加读取 PR 和 Actions 运行的权限，不需要写权限。
 

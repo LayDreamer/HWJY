@@ -123,6 +123,18 @@ pnpm build
 
 ## 验证
 
+日常开发可自行选择检查项。仓库没有要求提交前执行全量测试，推送普通功能分支也不会单独触发 CI。创建或更新 PR 后，GitHub 根据变更范围自动检查。
+
+在仓库根目录按需选择一条命令。默认 `Local` 检查不启动 MySQL，日常启动后端服务仍需准备好开发数据库。
+
+```powershell
+./tools/run-quality-gate.ps1 -Scope Frontend  # 只检查前端
+./tools/run-quality-gate.ps1 -Scope Backend   # 只检查后端，排除 MySQL 验收
+./tools/run-quality-gate.ps1                  # 本地前后端检查
+```
+
+只想运行某一项时可直接使用下方命令。ESLint 警告会显示，只有错误会阻止通过。
+
 ```bash
 dotnet test src/ZhonTai.sln --no-restore
 ```
