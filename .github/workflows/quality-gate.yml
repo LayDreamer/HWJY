@@ -61,6 +61,12 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-nuget-v1-${{ hashFiles('src/**/*.csproj', 'src/**/*.props', 'src/**/*.targets', '**/packages.lock.json', '**/NuGet.Config', '**/nuget.config', 'global.json') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-nuget-v1-
+      - name: Prepare isolated development signing
+        if: (steps.plan.outputs.mode == 'full' || steps.plan.outputs.mode == 'backend')
+        run: |
+          $keyRoot = Join-Path $env:RUNNER_TEMP ("hwjy-sign-" + [Guid]::NewGuid().ToString("N"))
+          ./tools/New-DevSigning.ps1 -OutputDirectory $keyRoot
+          "HWJYSigningRoot=$keyRoot" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
       - name: Restore backend
         if: (steps.plan.outputs.mode == 'full' || steps.plan.outputs.mode == 'backend')
         run: dotnet restore src/ZhonTai.sln --disable-parallel
