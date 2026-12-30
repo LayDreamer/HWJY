@@ -87,7 +87,7 @@
 
 
     //Sqlite连接字符串中的DataDirectory为bin\Debug\net10.0目录
-    "connectionString": "",
+    "connectionString": "Data Source=<provide-private-admincore_host-path>",
 
     //指定程序集
     //FreeSql.MySql.MySqlProvider`1,FreeSql.Provider.MySqlConnector
@@ -185,7 +185,7 @@
 
 
         //Sqlite连接字符串中的DataDirectory为bin\Debug\net10.0目录
-        "connectionString": "",
+        "connectionString": "Data Source=<provide-private-admincore_host_log-path>",
 
         //指定程序集
         //FreeSql.MySql.MySqlProvider`1,FreeSql.Provider.MySqlConnector

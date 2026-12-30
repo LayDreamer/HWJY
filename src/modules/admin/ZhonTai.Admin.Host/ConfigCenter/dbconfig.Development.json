@@ -1,7 +1,7 @@
 {
   "DbConfig": {
     "type": "MySql",
-    "connectionString": "",
+    "connectionString": "Server=configure-before-use.invalid;Port=3306;Database=admincore_host;",
     "curd": false,
     "createDb": false,
     "syncStructure": false,
@@ -12,7 +12,7 @@
       {
         "key": "logdb",
         "type": "MySql",
-        "connectionString": "",
+        "connectionString": "Server=configure-before-use.invalid;Port=3306;Database=admincore_host_log;",
         "curd": false,
         "createDb": false,
         "syncStructure": false,
