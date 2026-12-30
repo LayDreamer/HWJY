@@ -14,7 +14,7 @@ while ($parent) {
 New-Item -ItemType Directory -Path $path -ErrorAction Stop | Out-Null
 icacls $path /inheritance:r /grant:r "$([Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F" | Out-Null
 if ($LASTEXITCODE) { throw 'Cannot protect local key folder' }
-foreach ($project in 'ZhonTai.ApiUI','ZhonTai.Common','ZhonTai.DynamicApi','ZhonTai.Plugin.Lazy.SlideCaptcha.Core') {
+foreach ($project in 'ZhonTai.ApiUI','ZhonTai.Common','ZhonTai.DynamicApi','ZhonTai.Plugin.Lazy.SlideCaptcha.Core','ZhonTai.Admin','ZhonTai.Admin.Core','ZhonTai.Admin.Contracts') {
     $rsa=[Security.Cryptography.RSACryptoServiceProvider]::new(2048)
     try {
         $rsa.PersistKeyInCsp=$false
