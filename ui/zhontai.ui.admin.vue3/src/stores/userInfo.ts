@@ -1,5 +1,5 @@
 import { AuthApi } from '/@/api/admin/Auth'
-import { merge, debounce } from 'lodash-es'
+import { debounce } from 'lodash-es'
 import { Local } from '/@/utils/storage'
 import { useThemeConfig } from '/@/stores/themeConfig'
 import Watermark from '/@/utils/watermark'
@@ -7,8 +7,10 @@ import { TokenInfo } from '/@/api/admin/data-contracts'
 import router from '/@/router'
 import modal from '/@/globalProperties/modal'
 
+import { adminTokenInfoKey, loginScope, principal } from '/@/utils/loginScope'
+
 export const adminTokenKey = 'admin-token'
-export const adminTokenInfoKey = 'admin-token-info'
+export { adminTokenInfoKey }
 
 /**
  * 用户信息
@@ -28,9 +30,11 @@ export const useUserInfo = defineStore('userInfo', {
   }),
   actions: {
     async setUserInfos() {
+      const owner = loginScope()
       const userInfos = <UserInfos>await this.getUserInfo().catch(() => {})
-      if (userInfos && Object.keys(userInfos).length > 0) {
-        merge(this.userInfos, userInfos)
+      if (owner && owner === loginScope()) {
+        // Replace arrays atomically. Deep merging preserves revoked grants at the previous array tail.
+        Object.assign(this.userInfos, userInfos, { roles: userInfos?.roles ?? [], authBtnList: userInfos?.authBtnList ?? [] })
       }
     },
     setUserName(userName: string) {
@@ -43,9 +47,16 @@ export const useUserInfo = defineStore('userInfo', {
       this.userInfos.token = token
       Local.set(adminTokenKey, token)
     },
-    setTokenInfo(tokenInfo: TokenInfo | undefined) {
-      this.userInfos.token = tokenInfo?.accessToken as string
-      Local.set(adminTokenInfoKey, tokenInfo)
+    setTokenInfo(tokenInfo: TokenInfo | undefined, renewing?: string) {
+      if (!tokenInfo?.accessToken) return this.removeTokenInfo()
+      const previous = this.getTokenInfo()
+      if (renewing && (previous?.accessToken !== renewing || principal(renewing) !== principal(tokenInfo.accessToken))) {
+        throw new Error('登录状态已变化')
+      }
+      const loginBatch = (renewing && previous?.loginBatch) || crypto.randomUUID()
+      Local.set(adminTokenInfoKey, { ...tokenInfo, loginBatch })
+      if (!renewing) this.userInfos.authBtnList = []
+      this.userInfos.token = tokenInfo.accessToken
     },
     getToken() {
       const tokenInfo = this.getTokenInfo()
@@ -53,12 +64,13 @@ export const useUserInfo = defineStore('userInfo', {
       return tokenInfo?.accessToken
     },
     getTokenInfo() {
-      const tokenInfo = Local.get(adminTokenInfoKey) as TokenInfo
+      const tokenInfo = Local.get(adminTokenInfoKey) as (TokenInfo & { loginBatch?: string }) | undefined
       return tokenInfo
     },
     removeTokenInfo() {
-      this.userInfos.token = ''
       Local.remove(adminTokenInfoKey)
+      this.userInfos.authBtnList = []
+      this.userInfos.token = ''
     },
     async logout() {
       const tokenInfo = this.getTokenInfo()
@@ -97,9 +109,12 @@ export const useUserInfo = defineStore('userInfo', {
     //查询用户信息
     async getUserInfo() {
       try {
+        const owner = loginScope()
         const profile = await new AuthApi().getUserProfile().catch(() => {})
+        if (!owner || owner !== loginScope()) return
         const permissions = await new AuthApi().getUserPermissions().catch(() => {})
 
+        if (owner !== loginScope()) return
         const userInfos = {} as any
         const user = profile?.data
         if (profile?.success) {
@@ -116,7 +131,8 @@ export const useUserInfo = defineStore('userInfo', {
         // 水印文案
         const storesThemeConfig = useThemeConfig()
         if (storesThemeConfig.themeConfig.isWatermark) {
-          storesThemeConfig.themeConfig.watermarkText = !user?.watermarkText || ['中台Admin', 'Zhontai Admin'].includes(user.watermarkText) ? '后台管理系统' : user.watermarkText
+          storesThemeConfig.themeConfig.watermarkText =
+            !user?.watermarkText || ['中台Admin', 'Zhontai Admin'].includes(user.watermarkText) ? '后台管理系统' : user.watermarkText
           Watermark.set(storesThemeConfig.themeConfig.watermarkText)
           Local.remove('themeConfig')
           Local.set('themeConfig', storesThemeConfig.themeConfig)

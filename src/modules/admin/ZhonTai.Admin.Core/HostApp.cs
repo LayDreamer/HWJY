@@ -317,6 +317,7 @@ public class HostApp
             services.AddLocalization(opt => opt.ResourcesPath = "Resources");
         }
 
+        P0SchemaGuard.VerifyBeforeDatabaseInitialization(configuration, env.IsProduction());
         _hostAppOptions?.ConfigurePreServices?.Invoke(hostAppContext);
 
         //健康检查
@@ -388,7 +389,6 @@ public class HostApp
         //添加数据库
         if (!_hostAppOptions.CustomInitDb)
         {
-            P0SchemaGuard.VerifyBeforeDatabaseInitialization(configuration, env.IsProduction());
             services.AddDb(env, _hostAppOptions);
         }
 
@@ -517,7 +517,7 @@ public class HostApp
                 options.Filters.Add<FormatResultFilter>(20);
             }
 
-            options.Filters.Add<ControllerLogFilter>(10);
+            options.Filters.Add<ControllerLogFilter>(-10000);
 
             //禁止去除ActionAsync后缀
             //options.SuppressAsyncSuffixInActionNames = false;

@@ -28,7 +28,7 @@ function load(path, dependencies, globals = {}) {
   }).outputText
   const exports = {}
   vm.runInNewContext(compiled, {
-    exports, console, Date, Map, Promise, FormData, Blob, File,
+    exports, crypto, console, Date, Map, Promise, FormData, Blob, File,
     require(name) {
       assert.ok(name in dependencies, `Unexpected dependency: ${name}`)
       return dependencies[name]
@@ -51,7 +51,9 @@ function vueFixture(t) {
       }
     },
   }
+  const scope = load('../src/utils/loginScope.ts', { '/@/utils/storage': { Local: { get: (key) => storage.get(key) } } })
   const { useUserInfo } = load('../src/stores/userInfo.ts', {
+    '/@/utils/loginScope': scope,
     '/@/api/admin/Auth': auth,
     'lodash-es': { debounce, merge },
     '/@/utils/storage': { Local: { get: (key) => storage.get(key), set: (key, value) => storage.set(key, value), remove: (key) => storage.delete(key) } },
@@ -70,6 +72,7 @@ function vueFixture(t) {
   state.store = useUserInfo()
   const { HttpClient } = load('../src/api/admin/http-client.ts', {
     axios,
+    '/@/utils/loginScope': scope,
     '/@/api/admin/Auth': auth,
     '/@/stores/userInfo': { useUserInfo: () => state.store },
     '/@/i18n': { t: (value) => value, lang: { value: 'zh-cn' } },
@@ -296,4 +299,15 @@ test('UniApp: a delayed expired-session notification cannot redirect a new login
   state.login('new-login')
   state.toasts[0][1]()
   assert.equal(state.store.state.account.token, 'new-login')
+})
+
+test('Vue3: replacing grants after revocation cannot retain a previous array tail', async (t) => {
+  const { store } = vueFixture(t)
+  store.userInfos.authBtnList = ['read', 'write']
+  store.getUserInfo = async () => ({ authBtnList: ['read'] })
+  await store.setUserInfos()
+  assert.deepEqual([...store.userInfos.authBtnList], ['read'])
+  store.getUserInfo = async () => ({ userName: 'lab' })
+  await store.setUserInfos()
+  assert.equal(store.userInfos.authBtnList.length, 0)
 })

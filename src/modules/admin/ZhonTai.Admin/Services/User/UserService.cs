@@ -855,7 +855,7 @@ public partial class UserService : BaseService, IUserService, IDynamicApi
         }
         if (password.IsNull())
         {
-            password = "123asd";
+            throw new System.InvalidOperationException("A reset password must be supplied.");
         }
 
         var entity = await _userRep.GetAsync(input.Id);

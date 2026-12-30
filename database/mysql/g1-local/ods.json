@@ -1,0 +1,28 @@
+{
+  "migrations": [
+    {
+      "version": "20261227.101",
+      "name": "G1-02 local ods",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "001.ods.sql",
+      "checksum": "ac6a10eb7c3a1acdbb5dfd145c900fedf48f57e87c67c3005af1036df9d69116",
+      "rollbackPath": "001.ods.down.sql",
+      "rollbackChecksum": "267b42a07e5990a2412ec990407691c2c0f9ee9e78f354fd56a7fe7337788c48",
+      "dependsOn": []
+    },
+    {
+      "version": "20261227.105",
+      "name": "G1-02 ods scope and round",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "002.ods.sql",
+      "checksum": "e6483474e4ea9ae3aefdbcf66879f4d17fe75e000d2436199b7d6dbe4cb7117f",
+      "rollbackPath": "002.ods.down.sql",
+      "rollbackChecksum": "ced5785b5ca2ed1d2c61fc31778880d07869570cc1be2ff1a482a757347b1216",
+      "dependsOn": [
+        "20261227.101"
+      ]
+    }
+  ]
+}

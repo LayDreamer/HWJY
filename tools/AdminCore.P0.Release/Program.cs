@@ -16,7 +16,7 @@ internal static class P0ReleaseCommand
             return Task.FromResult(0);
         }
 
-        if (action is not ("plan" or "verify" or "apply" or "rollback" or "recover"))
+        if (action is not ("preflight" or "plan" or "verify" or "apply" or "rollback" or "recover"))
         {
             Console.Error.WriteLine("ERROR: Unknown action. Use help to list supported commands.");
             return Task.FromResult(2);
@@ -57,9 +57,21 @@ internal static class P0ReleaseCommand
             var executor = new P0MigrationExecutor(connection, manifestRoot);
             switch (action)
             {
+                case "preflight":
+                    using (var session = new MySqlConnection(connection))
+                    {
+                        if (!Guid.TryParse(ReadOption(args, "--server-uuid"), out var uuid) || uuid == Guid.Empty ||
+                            string.IsNullOrWhiteSpace(ReadOption(args, "--database")) || string.IsNullOrWhiteSpace(ReadOption(args, "--account")))
+                            throw new InvalidOperationException("Missing expected identity.");
+                        session.Open();
+                        var phase = P0ReleasePreflight.Check(session, manifestPath, uuid, ReadOption(args, "--database")!,
+                            ReadOption(args, "--account")!, ReadOption(args, "--approved-prefix"));
+                        Console.WriteLine($"phase={phase}; status=read-only; complete={phase == "Complete"}");
+                    }
+                    break;
                 case "plan":
                     var plan = executor.Plan(manifestPath);
-                    Console.WriteLine($"historyExists={plan.HistoryExists}; current={(plan.PendingVersions.Count == 0 ? plan.TargetVersion : "not-at-target")}; target={plan.TargetVersion}; pending={string.Join(',', plan.PendingVersions)}; status=read-only");
+                    Console.WriteLine($"historyExists={plan.HistoryExists}; current={(plan.HistoryExists && plan.PendingVersions.Count == 0 ? plan.TargetVersion : "not-at-target")}; target={plan.TargetVersion}; pending={string.Join(',', plan.PendingVersions)}; status=read-only");
                     break;
                 case "verify":
                     executor.Verify(manifestPath);
@@ -82,7 +94,8 @@ internal static class P0ReleaseCommand
         }
         catch (Exception exception)
         {
-            Console.Error.WriteLine($"ERROR: {Redact(exception.Message, connection)}");
+            Console.Error.WriteLine(action == "preflight" ? $"Preflight rejected ({exception.GetType().Name})." :
+                $"ERROR: {Redact(exception.Message, connection)}");
             return Task.FromResult(1);
         }
     }
@@ -111,7 +124,7 @@ internal static class P0ReleaseCommand
     private static void PrintHelp()
     {
         Console.WriteLine("Admin.Core P0 release tool (read-only by default)");
-        Console.WriteLine("Commands: plan | verify | apply --confirm | rollback --version <version> --confirm | recover --version <version> --confirm");
+        Console.WriteLine("Commands: preflight --server-uuid UUID --database NAME --account USER@HOST [--approved-prefix VERSION] | plan | verify | apply --confirm | rollback --version <version> --confirm | recover --version <version> --confirm");
         Console.WriteLine($"Connection: --connection <value> or {ConnectionVariable}; no connection value is printed.");
         Console.WriteLine("Optional: --manifest <path>");
     }

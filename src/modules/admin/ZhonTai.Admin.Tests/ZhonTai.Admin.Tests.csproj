@@ -17,6 +17,8 @@
 		
 	<ItemGroup>
 	  <ProjectReference Include="..\ZhonTai.Admin.Host\ZhonTai.Admin.Host.csproj" />
+	  <EmbeddedResource Include="Stocktake/A05.contract.json" LogicalName="A05.contract.json" />
+	  <ProjectReference Include="../../../collectors/HWJY.Collector.Nanda/HWJY.Collector.Nanda.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -1,0 +1,204 @@
+{
+  "org": 726122800001001,
+  "category": 726122800001021,
+  "uom": 726122800001022,
+  "main": "hwjy_g1_main",
+  "log": "hwjy_g1_log",
+  "ods": "hwjy_g1_capture",
+  "unsampledProductFields": {
+    "activity": ["catgory_id", "img", "spec", "attrs", "pack_level", "pack_rate", "pure", "remark", "catgory_str", "product_id"]
+  },
+  "sources": [
+    {
+      "alias": "product",
+      "instance": "HW-PRODUCT-V1",
+      "company": 14,
+      "database": "hwjy_ndb_product_mock_v1",
+      "objects": [
+        {
+          "id": 101,
+          "name": "Product",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "time",
+          "fields": [
+            "id",
+            "company_id",
+            "catgory_id",
+            "name",
+            "pcode",
+            "time",
+            "spec",
+            "pack_level",
+            "pack_rate",
+            "pure",
+            "delete",
+            "product_id",
+            "is_checked"
+          ]
+        }
+      ],
+      "profileVersion": 1,
+      "page": 100,
+      "timeout": 15,
+      "retries": 2,
+      "strategy": "ConsistentKeyset"
+    },
+    {
+      "alias": "activity",
+      "instance": "HW-A15-V1",
+      "company": 910001,
+      "database": "hw_ndb_mock_a15_v1",
+      "objects": [
+        {
+          "id": 201,
+          "name": "Company",
+          "pk": "id",
+          "scope": "id",
+          "time": "none",
+          "fields": [
+            "id",
+            "name",
+            "sname"
+          ]
+        },
+        {
+          "id": 202,
+          "name": "Product",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "time",
+          "fields": [
+            "id",
+            "company_id",
+            "name",
+            "pcode",
+            "time",
+            "delete",
+            "is_checked"
+          ]
+        },
+        {
+          "id": 203,
+          "name": "PTask",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "pack_time",
+          "fields": [
+            "id",
+            "company_id",
+            "product_id",
+            "pack_time"
+          ]
+        },
+        {
+          "id": 204,
+          "name": "CodeRelation",
+          "pk": "id",
+          "scope": "task",
+          "time": "none",
+          "fields": [
+            "id",
+            "code",
+            "parent_id",
+            "ptask_id",
+            "acode"
+          ]
+        },
+        {
+          "id": 205,
+          "name": "Sheet",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "io_time",
+          "fields": [
+            "id",
+            "company_id",
+            "product_id",
+            "type",
+            "status",
+            "create_time",
+            "io_time"
+          ]
+        },
+        {
+          "id": 206,
+          "name": "SheetDetail",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "io_time",
+          "fields": [
+            "id",
+            "company_id",
+            "sheet_id",
+            "product_id",
+            "code",
+            "count",
+            "io_time"
+          ]
+        },
+        {
+          "id": 207,
+          "name": "Sails",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "none",
+          "fields": [
+            "id",
+            "company_id"
+          ]
+        },
+        {
+          "id": 208,
+          "name": "SailsDetail",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "none",
+          "fields": [
+            "id",
+            "company_id",
+            "sails_id",
+            "sails_sheet_id"
+          ]
+        },
+        {
+          "id": 209,
+          "name": "SailsScanLog",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "create_time",
+          "fields": [
+            "id",
+            "company_id",
+            "code",
+            "product_id",
+            "awardSailsID",
+            "win",
+            "create_time"
+          ]
+        },
+        {
+          "id": 210,
+          "name": "Winner",
+          "pk": "id",
+          "scope": "company_id",
+          "time": "win_date",
+          "fields": [
+            "id",
+            "company_id",
+            "code",
+            "prize_type",
+            "status",
+            "delete",
+            "win_date"
+          ]
+        }
+      ],
+      "profileVersion": 1,
+      "page": 100,
+      "timeout": 15,
+      "retries": 2,
+      "strategy": "ConsistentKeyset"
+    }
+  ]
+}

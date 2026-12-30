@@ -1,0 +1,183 @@
+[
+  {
+    "caseId": "old",
+    "validFrom": "2026-01-01T00:00:00+08:00",
+    "validUntil": "2030-01-01T00:00:00+08:00",
+    "a03Input": {
+      "subjectId": "SUB-A",
+      "orgId": "ORG-A",
+      "sourceInstance": "TEST-A",
+      "occurredAt": "2026-12-29T12:00:00+08:00",
+      "codeId": "TEST-CODE-old"
+    },
+    "a03Output": {
+      "codeId": "TEST-CODE-old",
+      "physicalItemId": "TEST-ITEM-old",
+      "rootCodeId": "TEST-ROOT-old",
+      "productId": "P17",
+      "batchId": "OLD-01",
+      "relationVersion": "TEST-REL-v1",
+      "observedAt": "2026-12-29T12:00:00+08:00",
+      "status": "matched",
+      "reason": "synthetic",
+      "evidenceRef": "TEST-REF-01"
+    },
+    "a04Input": {
+      "subjectId": "SUB-A",
+      "orgId": "ORG-A",
+      "sourceInstance": "TEST-A",
+      "occurredAt": "2026-12-29T12:00:00+08:00",
+      "sourceKey": "TEST-A-00017",
+      "productCode": "00017",
+      "batchId": "OLD-01",
+      "quantity": 1,
+      "unit": "箱"
+    },
+    "a04Output": {
+      "productId": "P17",
+      "mappingVersion": "TEST-MAP-v1",
+      "unitRuleVersion": "TEST-OLD-01-v1",
+      "standardQuantity": 6,
+      "standardUnit": "瓶",
+      "status": "matched",
+      "reason": "synthetic",
+      "evidenceRef": "TEST-REF-01"
+    }
+  },
+  {
+    "caseId": "new",
+    "validFrom": "2026-01-01T00:00:00+08:00",
+    "validUntil": "2030-01-01T00:00:00+08:00",
+    "a03Input": {
+      "subjectId": "SUB-A",
+      "orgId": "ORG-A",
+      "sourceInstance": "TEST-A",
+      "occurredAt": "2026-12-29T12:00:00+08:00",
+      "codeId": "TEST-CODE-new"
+    },
+    "a03Output": {
+      "codeId": "TEST-CODE-new",
+      "physicalItemId": "TEST-ITEM-new",
+      "rootCodeId": "TEST-ROOT-new",
+      "productId": "P17",
+      "batchId": "NEW-01",
+      "relationVersion": "TEST-REL-v1",
+      "observedAt": "2026-12-29T12:00:00+08:00",
+      "status": "matched",
+      "reason": "synthetic",
+      "evidenceRef": "TEST-REF-NEW"
+    },
+    "a04Input": {
+      "subjectId": "SUB-A",
+      "orgId": "ORG-A",
+      "sourceInstance": "TEST-A",
+      "occurredAt": "2026-12-29T12:00:00+08:00",
+      "sourceKey": "TEST-A-00017",
+      "productCode": "00017",
+      "batchId": "NEW-01",
+      "quantity": 1,
+      "unit": "箱"
+    },
+    "a04Output": {
+      "productId": "P17",
+      "mappingVersion": "TEST-MAP-v1",
+      "unitRuleVersion": "TEST-NEW-01-v1",
+      "standardQuantity": 12,
+      "standardUnit": "瓶",
+      "status": "matched",
+      "reason": "synthetic",
+      "evidenceRef": "TEST-REF-NEW"
+    }
+  },
+  {
+    "caseId": "unknown",
+    "validFrom": "2026-01-01T00:00:00+08:00",
+    "validUntil": "2030-01-01T00:00:00+08:00",
+    "a03Input": {
+      "subjectId": "SUB-A",
+      "orgId": "ORG-A",
+      "sourceInstance": "TEST-A",
+      "occurredAt": "2026-12-29T12:00:00+08:00",
+      "codeId": "TEST-CODE-unknown"
+    },
+    "a03Output": {
+      "codeId": "TEST-CODE-unknown",
+      "physicalItemId": "TEST-ITEM-unknown",
+      "rootCodeId": "TEST-ROOT-unknown",
+      "productId": "P17",
+      "batchId": "NO-RULE",
+      "relationVersion": "TEST-REL-v1",
+      "observedAt": "2026-12-29T12:00:00+08:00",
+      "status": "matched",
+      "reason": "synthetic",
+      "evidenceRef": "TEST-REF-UNKNOWN"
+    },
+    "a04Input": {
+      "subjectId": "SUB-A",
+      "orgId": "ORG-A",
+      "sourceInstance": "TEST-A",
+      "occurredAt": "2026-12-29T12:00:00+08:00",
+      "sourceKey": "TEST-A-00017",
+      "productCode": "00017",
+      "batchId": "NO-RULE",
+      "quantity": 1,
+      "unit": "箱"
+    },
+    "a04Output": {
+      "productId": "P17",
+      "mappingVersion": "TEST-MAP-v1",
+      "unitRuleVersion": null,
+      "standardQuantity": null,
+      "standardUnit": null,
+      "status": "pending",
+      "reason": "unit-rule-missing",
+      "evidenceRef": "TEST-REF-UNKNOWN"
+    }
+  },
+  {
+    "caseId": "other",
+    "validFrom": "2026-01-01T00:00:00+08:00",
+    "validUntil": "2030-01-01T00:00:00+08:00",
+    "a03Input": {
+      "subjectId": "SUB-B",
+      "orgId": "ORG-B",
+      "sourceInstance": "TEST-B",
+      "occurredAt": "2026-12-29T12:00:00+08:00",
+      "codeId": "TEST-CODE-other"
+    },
+    "a03Output": {
+      "codeId": "TEST-CODE-other",
+      "physicalItemId": "TEST-ITEM-other",
+      "rootCodeId": "TEST-ROOT-other",
+      "productId": "B-P17",
+      "batchId": "OLD-01",
+      "relationVersion": "TEST-REL-v1",
+      "observedAt": "2026-12-29T12:00:00+08:00",
+      "status": "matched",
+      "reason": "synthetic",
+      "evidenceRef": "TEST-REF-OTHER"
+    },
+    "a04Input": {
+      "subjectId": "SUB-B",
+      "orgId": "ORG-B",
+      "sourceInstance": "TEST-B",
+      "occurredAt": "2026-12-29T12:00:00+08:00",
+      "sourceKey": "TEST-B-00017",
+      "productCode": "00017",
+      "batchId": "OLD-01",
+      "quantity": 1,
+      "unit": "箱"
+    },
+    "a04Output": {
+      "productId": "B-P17",
+      "mappingVersion": "TEST-MAP-v1",
+      "unitRuleVersion": "TEST-OLD-01-v1",
+      "standardQuantity": 6,
+      "standardUnit": "瓶",
+      "status": "matched",
+      "reason": "synthetic",
+      "evidenceRef": "TEST-REF-OTHER"
+    }
+  }
+]
+

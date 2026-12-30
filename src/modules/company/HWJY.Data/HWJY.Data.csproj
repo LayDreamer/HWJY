@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HWJY.Data.Contracts/HWJY.Data.Contracts.csproj" />
+    <ProjectReference Include="../../admin/ZhonTai.Admin.Core/ZhonTai.Admin.Core.csproj" />
+    <ProjectReference Include="../../admin/ZhonTai.Admin.Contracts/ZhonTai.Admin.Contracts.csproj" />
+    <ProjectReference Include="../../../collectors/HWJY.Collector.Local/HWJY.Collector.Local.csproj" />
+    <PackageReference Include="FreeSql.Provider.MySqlConnector" Version="3.5.310" />
+  </ItemGroup>
+</Project>

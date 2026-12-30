@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HWJY.Collector.Core/HWJY.Collector.Core.csproj" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <EmbeddedResource Include="mock.json;synthetic.json;sandbox.json" />
+  </ItemGroup>
+</Project>

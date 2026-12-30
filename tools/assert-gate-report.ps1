@@ -23,7 +23,7 @@ function Assert-GateReport {
         }
     }
     if ($Mode -eq 'Full') {
-        foreach ($method in @('DP01_to_DP06_RealJwtRbacAndOrgDataPermissionAreEnforced', 'LOG01_to_LOG08_RealHttpTraceErrorsAndStructuredLogsAreEnforced')) {
+        foreach ($method in @('DP01_to_DP06_RealJwtRbacAndOrgDataPermissionAreEnforced', 'LOG01_to_LOG08_RealHttpTraceErrorsAndStructuredLogsAreEnforced', 'G0CategoryMigrationPreservesPlatformAndReplays')) {
             if (!($methods | Where-Object name -eq $method)) { throw "Required acceptance did not execute: $method" }
         }
     }

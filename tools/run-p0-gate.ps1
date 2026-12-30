@@ -1,10 +1,29 @@
 [CmdletBinding()]
 param([ValidateSet('Full', 'Local')][string]$Mode = 'Local', [switch]$NoRestore,
-    [switch]$ManagedMySql, [string]$MySqlBinaryDirectory, [string]$MySqlWorkingDirectory)
+    [switch]$DockerMySql, [switch]$G2Managed, [switch]$ManagedMySql, [string]$MySqlBinaryDirectory, [string]$MySqlWorkingDirectory, [switch]$G1OfflineReference)
 $ErrorActionPreference = 'Stop'
+if ($G2Managed -and ($DockerMySql -or $G1OfflineReference -or $Mode -ne 'Full' -or $MySqlBinaryDirectory -or $MySqlWorkingDirectory)) {
+    throw 'G2 requires a dedicated managed instance'
+}
+if ($DockerMySql -and ($MySqlBinaryDirectory -or $MySqlWorkingDirectory)) { throw 'Docker and Windows paths are mutually exclusive' }
+if ($G1OfflineReference -and (!$DockerMySql -or $Mode -ne 'Full' -or $ManagedMySql)) { throw 'G1 offline reference requires Docker Full' }
+if ($DockerMySql -and ($ManagedMySql -or $Mode -ne 'Full')) { throw 'Docker requires unmanaged Full mode' }
 $root = Split-Path $PSScriptRoot -Parent
+$expectedPort=33306
+if ($G2Managed) {
+    if ($Mode -ne 'Full' -or $DockerMySql -or $ManagedMySql) {throw 'G2 requires a dedicated managed instance'}
+    . "$PSScriptRoot/g2-instance.ps1"
+    $instance=Get-Content -Raw -LiteralPath $env:ADMINCORE_ACCEPTANCE_INSTANCE_STATE | ConvertFrom-Json
+    Assert-G2Instance $instance
+    $expectedPort=$instance.port
+    $env:HWJY_GATE_G2_PORT=$expectedPort
+    $ManagedMySql=$true
+    $PSNativeCommandUseErrorActionPreference=$false
+} else { $env:HWJY_GATE_G2_PORT=$null }
 if ($Mode -eq 'Full' -and !$ManagedMySql) {
     $launcher=@('-NoProfile','-File',(Join-Path $PSScriptRoot 'run-mysql-acceptance.ps1'))
+    if ($DockerMySql) { $launcher+='-DockerMySql' }
+    if ($G1OfflineReference) { $launcher+='-G1OfflineReference' }
     if ($NoRestore) { $launcher+='-NoRestore' }
     if ($MySqlBinaryDirectory) { $launcher+=@('-MySqlBinaryDirectory',$MySqlBinaryDirectory) }
     if ($MySqlWorkingDirectory) { $launcher+=@('-MySqlWorkingDirectory',$MySqlWorkingDirectory) }
@@ -20,7 +39,7 @@ if ($Mode -eq 'Full') {
         exit 2
     }
     $state = Get-Content -LiteralPath $env:ADMINCORE_ACCEPTANCE_INSTANCE_STATE -Raw | ConvertFrom-Json
-    if ($state.port -ne 33306 -or $state.serverUuid -ne $env:ADMINCORE_ACCEPTANCE_SERVER_UUID -or $state.dataDirectory -ne $env:ADMINCORE_ACCEPTANCE_DATA_DIRECTORY) {
+    if ($state.port -ne $expectedPort -or $state.serverUuid -ne $env:ADMINCORE_ACCEPTANCE_SERVER_UUID -or $state.dataDirectory -ne $env:ADMINCORE_ACCEPTANCE_DATA_DIRECTORY) {
         throw 'Managed MySQL instance proof is inconsistent.'
     }
 }

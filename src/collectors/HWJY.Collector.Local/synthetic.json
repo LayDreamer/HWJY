@@ -1,0 +1,21 @@
+{
+  "alias": "synthetic",
+  "instance": "G1-LAB-SYNTHETIC",
+  "company": 7307,
+  "database": "hwjy_g1_synthetic",
+  "objects": [
+    {
+      "id": 301,
+      "name": "Product",
+      "pk": "id",
+      "scope": "company_id",
+      "time": "time",
+      "fields": ["id","company_id","name","pcode","time"]
+    }
+  ],
+  "profileVersion": 1,
+  "page": 500,
+  "timeout": 15,
+  "retries": 2,
+  "strategy": "ConsistentKeyset"
+}

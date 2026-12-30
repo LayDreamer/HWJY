@@ -1,0 +1,12 @@
+CREATE TEMPORARY TABLE r2_guard(n BIGINT CHECK(n=0));
+INSERT INTO r2_guard SELECT COUNT(*) FROM mdm_nd_effect;
+INSERT INTO r2_guard SELECT COUNT(*) FROM int_nd_roster WHERE revision>1;
+INSERT INTO r2_guard SELECT COUNT(*) FROM int_nd_policy WHERE revision>1;
+INSERT INTO r2_guard SELECT COUNT(*) FROM std_projection_applied WHERE projector_id='bulk';
+INSERT INTO r2_guard SELECT COUNT(*) FROM int_nd_task WHERE alias_name='bulk' OR policy_revision>1;
+DROP TEMPORARY TABLE r2_guard;
+DELETE FROM int_nd_access WHERE alias_name='bulk' AND instance_name='Capacity-Product';
+DELETE FROM int_nd_setting WHERE alias_name='bulk';
+ALTER TABLE int_nd_task DROP COLUMN policy_revision;
+DROP TABLE int_nd_plan,int_nd_roster,int_nd_duty,mdm_nd_effect;
+DROP TABLE int_nd_policy;

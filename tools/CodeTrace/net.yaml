@@ -1,0 +1,8 @@
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.229.73.0/28
+services:
+  db:
+    command: ["--port=${TEST_PORT:?}", "--lower-case-table-names=1","--default-time-zone=+00:00","--mysqlx=OFF","--innodb-use-native-aio=OFF"]

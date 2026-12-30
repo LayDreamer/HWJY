@@ -19,8 +19,6 @@ public class ControllerLogFilter : IAsyncActionFilter
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        context.HttpContext.Items["_ActionArguments"] = context.ActionArguments;
-
         if (context.ActionDescriptor.EndpointMetadata.Any(m => m.GetType() == typeof(NoOperationLogAttribute)) || !_appConfig.Log.Operation)
         {
             await next();

@@ -1,0 +1,11 @@
+{
+  "status": "Identified",
+  "productId": "A-P17",
+  "batchId": "OLD-01",
+  "sourceInstance": "ETS-A",
+  "relationVersion": "R1",
+  "mappingVersion": "M1",
+  "observedAt": "2026-02-01T00:00:00.0000000Z",
+  "occurredAt": "2025-06-01T00:00:00.0000000Z",
+  "evidenceRef": "TEST-REF-01"
+}

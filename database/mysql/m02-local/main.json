@@ -1,0 +1,15 @@
+{
+  "migrations": [
+    {
+      "dependsOn": [],
+      "name": "M02 Campaign design isolated lab",
+      "direction": "Forward",
+      "provider": "MySql",
+      "checksum": "4c67e262fdc07efedb654f4ed6133536c0b61658786f961f2be97cac5ffc99ed",
+      "rollbackChecksum": "09ad06d896f0548e7c7c58fcafda4b44ac033280eeb1cb3742d7d35f5858196b",
+      "version": "20261229.602",
+      "path": "main.sql",
+      "rollbackPath": "main.down.sql"
+    }
+  ]
+}

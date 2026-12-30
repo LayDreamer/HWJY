@@ -53,6 +53,26 @@ namespace ZhonTai.Admin.Services.Auth;
 [DynamicApi(Area = AdminConsts.AreaName)]
 public partial class AuthService : BaseService, IAuthService, IAuthClientService, IDynamicApi
 {
+    // A disabled local module can still have catalog rows in a retained trial database.
+    private static bool VisibleTrialMenu(long id) => id switch
+    {
+        >= 73031030 and <= 73031032 => TrialEnabled("A03", "HWJY_CT_LAB", "isolated"),
+        740403000000100 => TrialEnabled("A04", "HWJY_A04_LOCAL", "lab"),
+        850800000000000001 => TrialEnabled("A05", "HWJY_A05_LAB", "stocktake-v1"),
+        726129602000010 => TrialEnabled("A06", "HWJY_M02_LAB", "b72f91"),
+        _ => true
+    };
+
+    private static bool TrialEnabled(string module, string key, string value) =>
+        System.Environment.GetEnvironmentVariable("HWJY_I01") == module &&
+        System.Environment.GetEnvironmentVariable(key) == value;
+
+    private static bool VisibleTrialPermission(string code) =>
+        code?.StartsWith("api:admin:code-trace:") == true ? VisibleTrialMenu(73031030) :
+        code?.StartsWith("api:admin:unit-review:") == true ? VisibleTrialMenu(740403000000100) :
+        code?.StartsWith("api:admin:stocktake:") == true ? VisibleTrialMenu(850800000000000001) :
+        code?.StartsWith("api:admin:campaign-design:") != true || VisibleTrialMenu(726129602000010);
+
     private readonly UserHelper _userHelper;
     private readonly AdminLocalizer _adminLocalizer;
     private readonly ICapPublisher _capPublisher;
@@ -434,7 +454,7 @@ public partial class AuthService : BaseService, IAuthService, IAuthClientService
                 .Where(a => a.Type == PermissionType.Group || (a.Type == PermissionType.Menu && a.View.Enabled == true))
                 .ToListAsync(a => new AuthUserMenuOutput { ViewPath = a.View.Path });
 
-            return menuList.DistinctBy(a => a.Id).OrderBy(a => a.ParentId).ThenBy(a => a.Sort).ToList();
+            return menuList.Where(m => VisibleTrialMenu(m.Id)).DistinctBy(a => a.Id).OrderBy(a => a.ParentId).ThenBy(a => a.Sort).ToList();
 
         }
     }
@@ -498,7 +518,7 @@ public partial class AuthService : BaseService, IAuthService, IAuthClientService
             }
 
             //用户权限点
-            authGetUserPermissionsOutput.Permissions = await dotSelect.ToListAsync(a => a.Code);
+            authGetUserPermissionsOutput.Permissions = (await dotSelect.Where(a => a.Enabled == true).ToListAsync(a => a.Code)).Where(VisibleTrialPermission).ToList();
 
             return authGetUserPermissionsOutput;
         }
@@ -572,10 +592,10 @@ public partial class AuthService : BaseService, IAuthService, IAuthClientService
                 .ToListAsync(a => new AuthUserMenuOutput { ViewPath = a.View.Path });
 
             //用户菜单
-            authGetUserInfoOutput.Menus = menuList.DistinctBy(a => a.Id).OrderBy(a => a.ParentId).ThenBy(a => a.Sort).ToList();
+            authGetUserInfoOutput.Menus = menuList.Where(m => VisibleTrialMenu(m.Id)).DistinctBy(a => a.Id).OrderBy(a => a.ParentId).ThenBy(a => a.Sort).ToList();
 
             //用户权限点
-            authGetUserInfoOutput.Permissions = await dotSelect.ToListAsync(a => a.Code);
+            authGetUserInfoOutput.Permissions = (await dotSelect.Where(a => a.Enabled == true).ToListAsync(a => a.Code)).Where(VisibleTrialPermission).ToList();
 
             return authGetUserInfoOutput;
         }

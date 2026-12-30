@@ -1,4 +1,5 @@
 using FreeSql;
+using MySqlConnector;
 using Microsoft.Extensions.Configuration;
 using ZhonTai.Admin.Core.Configs;
 
@@ -11,10 +12,16 @@ public sealed class P0SchemaGuardOptions
 {
     public bool Enabled { get; set; }
     public string ManifestPath { get; set; }
+    public string LogManifestPath { get; set; }
+    public Guid ServerUuid { get; set; }
+    public string Database { get; set; }
+    public string Account { get; set; }
+    public string LogDatabase { get; set; }
+    public string LogAccount { get; set; }
     public string ExpectedVersion { get; set; }
     public string ExpectedChecksum { get; set; }
     /// <summary>Release-critical tables that must already exist; the guard never creates or repairs them.</summary>
-    public string[] RequiredTables { get; set; } = ["base_user", "base_permission", "base_api", "base_task", "base_login_log"];
+    public string[] RequiredTables { get; set; } = ["base_user", "base_permission", "base_api", "base_task"];
 }
 
 public static class P0SchemaGuard
@@ -30,54 +37,51 @@ public static class P0SchemaGuard
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(options.ManifestPath))
+        ValidateDatabaseConfig(dbConfig, "DbConfig");
+        var log = dbConfig.Dbs?.SingleOrDefault(x => x.Key == "logdb");
+        if (log == null || string.IsNullOrWhiteSpace(options.ManifestPath))
+            throw new InvalidOperationException("P0 Schema Guard requires explicit release profiles.");
+
+        // The original single-schema release is supported only as an explicit, pinned profile.
+        var single = Path.GetFileName(options.ManifestPath) == "manifest.json";
+        var trial = P0ReleasePreflight.Isolated(Path.GetFileName(options.ManifestPath));
+        if (trial != null || Environment.GetEnvironmentVariable("HWJY_I01") != null)
         {
-            var manifestPath = Path.GetFullPath(options.ManifestPath);
-            var target = P0MigrationManifest.Load(manifestPath).Forward(Path.GetDirectoryName(manifestPath)!)[^1];
-            options.ExpectedVersion = target.Version;
-            options.ExpectedChecksum = target.Checksum;
+            if (trial == null || isProduction || Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "Development" ||
+                Environment.GetEnvironmentVariable("HWJY_I01") != trial.Profile || options.Database != trial.Main ||
+                options.Account != trial.User || options.LogDatabase != trial.Log || options.LogAccount != trial.Logger ||
+                dbConfig.Dbs.Length != 1 || Path.GetFileName(options.LogManifestPath) != "dev-log.json")
+                throw new InvalidOperationException("Isolated profile identity mismatch.");
+            var primary = new MySqlConnectionStringBuilder(dbConfig.ConnectionString);
+            var secondary = new MySqlConnectionStringBuilder(log.ConnectionString);
+            if (secondary.Server != "127.0.0.1" || primary.Port != secondary.Port || secondary.SslMode != MySqlSslMode.Required)
+                throw new InvalidOperationException("Isolated log connection rejected.");
         }
+        else if (single && (options.Database != options.LogDatabase || options.LogManifestPath != options.ManifestPath)
+            || !single && (string.Equals(options.Database, options.LogDatabase, StringComparison.OrdinalIgnoreCase) ||
+                Path.GetFileName(options.LogManifestPath) != "dev-log.json" ||
+                Path.GetFileName(options.ManifestPath) is not ("dev-main.json" or "pub01-main.json" or "g2-main.json" or "main.v7.json")))
+            throw new InvalidOperationException("P0 Schema Guard rejected database routing.");
 
-        if (string.IsNullOrWhiteSpace(options.ExpectedVersion) || string.IsNullOrWhiteSpace(options.ExpectedChecksum))
+        Verify(dbConfig, options.ManifestPath, options.Database, options.Account, options.RequiredTables ?? []);
+        Verify(log, options.LogManifestPath, options.LogDatabase, options.LogAccount, ["base_login_log", "base_operation_log"]);
+
+        void Verify(DbConfig db, string path, string name, string user, string[] tables)
         {
-            throw new InvalidOperationException("P0 Schema Guard requires a release ManifestPath or explicit expected version and checksum when enabled.");
-        }
-
-        using var db = new FreeSqlBuilder()
-            .UseConnectionString(DataType.MySql, dbConfig.ConnectionString)
-            .UseAutoSyncStructure(false)
-            .Build();
-
-        try
-        {
-            var record = db.Ado.QuerySingle<P0SchemaMigrationRecord>(
-                "select Version, Checksum, Status from p0_schema_migration where Version = @version order by Id desc limit 1",
-                new { version = options.ExpectedVersion });
-            if (record == null
-                || !string.Equals(record.Checksum, options.ExpectedChecksum, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(record.Status, "Succeeded", StringComparison.OrdinalIgnoreCase))
+            var connection = new MySqlConnectionStringBuilder(db.ConnectionString) { Pooling = false };
+            if (connection.Database != name || string.IsNullOrEmpty(user) || !user.StartsWith(connection.UserID + "@", StringComparison.Ordinal))
+                throw new InvalidOperationException("P0 Schema Guard rejected database identity.");
+            using var session = new MySqlConnection(connection.ConnectionString);
+            session.Open();
+            if (P0ReleasePreflight.Check(session, path, options.ServerUuid, name, user) != "Complete")
+                throw new InvalidOperationException("P0 Schema Guard requires a complete release.");
+            foreach (var table in tables)
             {
-                throw new InvalidOperationException($"P0 Schema Guard rejected database: expected {options.ExpectedVersion} / checksum {options.ExpectedChecksum} / Succeeded.");
-            }
-
-            foreach (var table in options.RequiredTables.Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                var exists = db.Ado.QuerySingle<long>(
-                    "select count(*) from information_schema.tables where table_schema = database() and table_name = @table",
-                    new { table });
-                if (exists != 1)
-                {
+                using var cmd = new MySqlCommand("select count(*) from information_schema.tables where table_schema=database() and table_name=@table and table_type='BASE TABLE'", session);
+                cmd.Parameters.AddWithValue("@table", table);
+                if (Convert.ToInt64(cmd.ExecuteScalar()) != 1)
                     throw new InvalidOperationException($"P0 Schema Guard rejected database: required release table {table} is missing.");
-                }
             }
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            throw new InvalidOperationException("P0 Schema Guard could not verify p0_schema_migration before database initialization.", exception);
         }
     }
 
@@ -121,10 +125,4 @@ public static class P0SchemaGuard
         }
     }
 
-    private sealed class P0SchemaMigrationRecord
-    {
-        public string Version { get; init; }
-        public string Checksum { get; init; }
-        public string Status { get; init; }
-    }
 }

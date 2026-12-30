@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/modules/company/Hwjy.Messaging/Runtime/Hwjy.Messaging.csproj" />
+    <PackageReference Include="FreeSql.Provider.MySqlConnector" Version="3.5.310" />
+  </ItemGroup>
+</Project>

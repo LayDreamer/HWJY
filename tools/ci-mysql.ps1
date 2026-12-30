@@ -3,6 +3,7 @@ param(
     [ValidateSet('Start', 'Stop')][string]$Action = 'Start',
     [string]$WorkingDirectory,
     [string]$BinaryDirectory,
+    [hashtable]$Control = @{},
     [ValidateSet(33306)][int]$Port = 33306
 )
 $ErrorActionPreference = 'Stop'
@@ -21,20 +22,39 @@ $statePath = Join-Path $root 'process.json'
 $data = Join-Path $root 'data'
 $pidFile = Join-Path $root 'server.pid'
 if ($Action -eq 'Stop') {
-    if (!(Test-Path -LiteralPath $statePath)) { return }
+    if (!(Test-Path -LiteralPath $statePath)) { throw 'Missing ownership state' }
     $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
     if ($state.port -ne 33306 -or [IO.Path]::GetFullPath($state.dataDirectory).TrimEnd('\','/') -ne $data.TrimEnd('\','/')) {
         throw 'State is not an owned 33306 acceptance instance; refusing to stop it.'
     }
+    $owned=@()
     foreach ($entry in @(@{ processId=$state.processId; startedAt=$state.startedAt }) + @($state.children)) {
         if (!$entry.processId) { continue }
         $ownedProcess = Get-Process -Id $entry.processId -ErrorAction SilentlyContinue
-        if (!$ownedProcess) { continue }
+        if (!$ownedProcess) { throw 'Missing owned process' }
         if ($ownedProcess.Path -ne $state.executable -or $ownedProcess.StartTime.ToUniversalTime().Ticks -ne ([DateTime]$entry.startedAt).ToUniversalTime().Ticks) {
             throw 'MySQL process identity changed; refusing to stop another process.'
         }
-        $ownedProcess.Kill($true)
-        if (!$ownedProcess.WaitForExit(15000)) { throw 'Owned MySQL process did not stop within 15 seconds.' }
+        $clients=@([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpConnections() |
+            Where-Object { $_.LocalEndPoint.Port -eq 33306 -and $_.State -eq 'Established' })
+        if ($clients.Count) { throw 'Windows acceptance database has active connections' }
+        Write-Host 'Owned 33306 active TCP connections=0'
+        $null=$ownedProcess.Handle
+        $owned+=$ownedProcess
+    }
+    if (!$owned.Count -or !$Control.Client -or $state.serverUuid -ne $Control.Uuid) { throw 'Missing live shutdown proof' }
+    $prior=$env:MYSQL_PWD
+    try {
+        $env:MYSQL_PWD=$Control.Secret
+        $params=@('--no-defaults','--protocol=TCP','--host=127.0.0.1','--port=33306','--user=root','--connect-timeout=5','-N','-B')
+        $proof=& $Control.Client @params -e "select concat(@@server_uuid,'/',count(*)) from information_schema.processlist where id<>connection_id() and user not in ('system user','event_scheduler')" 2>$null
+        if ($LASTEXITCODE -or $proof -cne "$($Control.Uuid)/0") {throw 'Windows SQL drain or identity failed'}
+        & $Control.Client @params -e 'SHUTDOWN' 2>$null
+        if ($LASTEXITCODE) {throw 'Windows graceful shutdown failed'}
+    } finally { $env:MYSQL_PWD=$prior; $Control.Clear() }
+    foreach ($p in $owned) {
+        if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw "Abnormal Windows instance exit pid=$($p.Id) code=$($p.ExitCode)" }
+        Write-Host "Windows MySQL pid=$($p.Id) sessions=0 exit=0"
     }
     for ($attempt=0; $attempt -lt 150; $attempt++) {
         if (!([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() | Where-Object Port -eq 33306)) { break }
@@ -108,6 +128,7 @@ try {
     if ($env:GITHUB_ACTIONS -eq 'true') { Write-Host "::add-mask::$rootPassword"; Write-Host "::add-mask::$password" }
     "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPassword';" | & $client --no-defaults --protocol=TCP --host=127.0.0.1 --port=33306 --user=root
     if ($LASTEXITCODE -ne 0) { throw 'Could not secure bootstrap account.' }
+    $Control.Client=$client; $Control.Uuid=$identity.uuid; $Control.Secret=$rootPassword
     $env:MYSQL_PWD=$rootPassword
     $schemas=[ordered]@{
         ADMINCORE_T4_MYSQL='admincore_p0_t4_acceptance'
@@ -132,7 +153,7 @@ try {
     $env:ADMINCORE_ACCEPTANCE_INSTANCE_STATE=$statePath
     Write-Host 'Owned MySQL ready on 127.0.0.1:33306; identity recorded, four schemas granted to dedicated acceptance account.'
 } catch {
-    & $PSCommandPath -Action Stop -WorkingDirectory $root
+    try { & $PSCommandPath -Action Stop -WorkingDirectory $root -Control $Control } catch { [Console]::Error.WriteLine("Startup cleanup failed: " + $_.Exception.Message) }
     throw
 } finally {
     $env:MYSQL_PWD=$originalPassword

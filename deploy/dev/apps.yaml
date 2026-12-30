@@ -1,0 +1,66 @@
+x-host: &host
+  image: hwjy-host:dev
+  restart: unless-stopped
+  secrets: [app, log, jwt]
+  environment:
+    DB_HOST: ${DB_HOST:-mysql}
+    DB_PORT: ${DB_PORT:-3306}
+  tmpfs: [/tmp]
+  volumes:
+    - ../../src/modules/admin/ZhonTai.Admin.Host/ConfigCenter:/config:ro
+    - ../../src/modules/admin/ZhonTai.Admin.Host/appsettings.json:/app/appsettings.json:ro
+    - ../../src/modules/admin/ZhonTai.Admin.Host/appsettings.Development.json:/app/appsettings.Development.json:ro
+    - uploads:/app/wwwroot/upload
+    - files:/app/Upload
+    - logs:/logs
+  networks: [backend]
+  healthcheck:
+    test: ["CMD","bash","/start.sh","check"]
+    interval: 8s
+    timeout: 6s
+    retries: 8
+    start_period: 30s
+services:
+  migrate:
+    profiles: [tools]
+    image: hwjy-migrate:dev
+    build: {context: ../.., dockerfile: deploy/dev/Host.Dockerfile, target: migrate}
+    secrets: [admin, migrate]
+    volumes:
+      - ../../src/modules/admin/ZhonTai.Admin.Host/InitData:/app/src/modules/admin/ZhonTai.Admin.Host/InitData:ro
+    command: ["${DB_UUID:?}", "/run/secrets", "mysql", "3306"]
+    networks: [backend]
+  api:
+    <<: *host
+    build: {context: ../.., dockerfile: deploy/dev/Host.Dockerfile, target: host}
+    ports: ["127.0.0.1:${API_PORT:-18010}:18010"]
+  worker:
+    <<: *host
+    command: ["--worker"]
+    depends_on: {api: {condition: service_healthy}}
+  web:
+    image: hwjy-web:dev
+    build: {context: ../.., dockerfile: deploy/dev/Web.Dockerfile}
+    ports: ["127.0.0.1:${WEB_PORT:-18080}:80"]
+    depends_on: {api: {condition: service_healthy}}
+    networks: [backend]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1/health/ready"]
+      interval: 8s
+      timeout: 5s
+      retries: 6
+networks:
+  backend:
+    external: true
+    name: ${DB_NETWORK:-hwjy_db}
+volumes:
+  uploads:
+  files:
+  logs:
+secrets:
+  app: {file: "${KEYS:?}/app"}
+  log: {file: "${KEYS:?}/log"}
+  jwt: {file: "${KEYS:?}/jwt"}
+  migrate: {file: "${KEYS:?}/migrate"}
+  admin: {file: "${KEYS:?}/admin"}

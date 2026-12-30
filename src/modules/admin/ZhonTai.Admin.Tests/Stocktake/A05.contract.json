@@ -1,0 +1,80 @@
+{
+  "contract": "A05-M08.lab.v1",
+  "sampleOnly": true,
+  "a04": {
+    "input": {
+      "subjectId": "101",
+      "orgId": "201",
+      "sourceInstance": "LAB-NANDA-201",
+      "sourceKey": "00017",
+      "productCode": "00017",
+      "batchId": "OLD-01",
+      "occurredAt": "2026-12-20T23:59:59+08:00",
+      "quantity": 1,
+      "unit": "箱"
+    },
+    "output": {
+      "productId": "P-201-101-00017",
+      "mappingVersion": "A04-MAP-1",
+      "unitRuleVersion": "A04-OLD-6",
+      "standardQuantity": 6,
+      "standardUnit": "瓶",
+      "status": "Verified",
+      "reason": "",
+      "evidenceRef": "TEST-REF-01",
+      "validFrom": "2026-01-01T00:00:00+08:00",
+      "validUntil": "2027-01-01T00:00:00+08:00"
+    }
+  },
+  "a03": {
+    "input": {
+      "subjectId": "101",
+      "orgId": "201",
+      "codeAlias": "BOT-01",
+      "occurredAt": "2026-12-20T23:59:59+08:00"
+    },
+    "output": {
+      "codeId": "BOT-01",
+      "physicalItemId": "P-201-101-00017:OLD-01:001",
+      "rootCodeId": "BOX-01",
+      "productId": "P-201-101-00017",
+      "batchId": "OLD-01",
+      "relationVersion": "A03-REL-1",
+      "observedAt": "2026-12-20T15:59:59Z",
+      "status": "Verified",
+      "reason": "",
+      "evidenceRef": "TEST-REF-01"
+    }
+  },
+  "a05": {
+    "plan": {
+      "cycle": "first",
+      "category": "finished",
+      "period": "2026-12",
+      "scopeVersion": "V1",
+      "warehouse": "W01",
+      "bin": "B01",
+      "productCode": "00017",
+      "batchId": "OLD-01",
+      "cutoff": "2026-12-20T23:59:59+08:00",
+      "evidenceRef": "TEST-REF-01"
+    },
+    "lines": [
+      { "mode": "code", "quantity": 1, "unit": "箱", "code": "BOX-01" },
+      { "mode": "batch", "quantity": 94, "unit": "瓶" }
+    ],
+    "expectedAfterIndependentApproval": {
+      "coded": 6,
+      "batch": 94,
+      "uncoded": 0,
+      "total": 100,
+      "book": 100,
+      "nanda": 100,
+      "etsCodes": 108,
+      "etsComparable": 100,
+      "shipped": 1,
+      "afterCutoff": 99,
+      "eligible": true
+    }
+  }
+}

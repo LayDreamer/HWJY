@@ -1,0 +1,4 @@
+**
+!ui/zhontai.ui.admin.vue3/dist/**
+!deploy/dev/nginx.conf
+**/*.map

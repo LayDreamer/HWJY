@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Hwjy.Init/LocalSeed.cs" Link="LocalSeed.cs" />
+    <ProjectReference Include="../../src/modules/admin/ZhonTai.Admin/ZhonTai.Admin.csproj" />
+    <PackageReference Include="FreeSql.Provider.MySqlConnector" Version="3.5.310" />
+  </ItemGroup>
+</Project>

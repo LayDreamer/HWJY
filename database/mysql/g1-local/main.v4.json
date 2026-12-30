@@ -1,0 +1,67 @@
+{
+  "migrations": [
+    {
+      "version": "20261227.102",
+      "name": "G1-02 local main",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "001.main.sql",
+      "checksum": "3fbd79da407c1692a05f04ede1dbb2c4ab7293aae4f93cfb463aa45aa31c2d50",
+      "rollbackPath": "001.main.down.sql",
+      "rollbackChecksum": "b21e880bb04155eb1108f84a72ce45a15897b1c9b729299dfe2abb3bc0868123",
+      "dependsOn": []
+    },
+    {
+      "version": "20261227.106",
+      "name": "G1-02 main scope and round",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "002.main.sql",
+      "checksum": "d5184bbb5c827ac8e00989f680a12d45d5a89205e4d32d41dcf0bff4807177fe",
+      "rollbackPath": "002.main.down.sql",
+      "rollbackChecksum": "43f489f3cc37ed38c8566a80dc1979afb20a98a9ff7ad7c58047ace2f9f8ec98",
+      "dependsOn": [
+        "20261227.102"
+      ]
+    },
+    {
+      "version": "20261228.107",
+      "name": "G1 local trace POST only",
+      "provider": "MySql",
+      "direction": "Forward",
+      "dependsOn": [
+        "20261227.106"
+      ],
+      "path": "003.main.sql",
+      "checksum": "1725a7010d71c9b09e351759a9ec203233862152083308ba8654c47c07e5c110",
+      "rollbackPath": "003.main.down.sql",
+      "rollbackChecksum": "5deed2aa1994ad2d9843ea24fc19fa2c9995a7e29c589232f8ac54bc93e902c3"
+    },
+    {
+      "version": "20261228.109",
+      "name": "G1-03 local main",
+      "provider": "MySql",
+      "direction": "Forward",
+      "dependsOn": [
+        "20261228.107"
+      ],
+      "path": "004.main.sql",
+      "checksum": "e83fe6ddb9c91c608cdfff27b10132a05598d1d8b5f76d1df41e1685d38f57cf",
+      "rollbackPath": "004.main.down.sql",
+      "rollbackChecksum": "a51a8e11fad9456160d397ea75fe665c2554c3c50ad529f1df48cd3ad1f4f2bc"
+    },
+    {
+      "version": "20261228.111",
+      "name": "G103 R1 main",
+      "provider": "MySql",
+      "direction": "Forward",
+      "dependsOn": [
+        "20261228.109"
+      ],
+      "path": "005.main.sql",
+      "checksum": "bf916cc44f9e062e1f879cf2279d77eaab510e94067bbb1dcf725d33ecd88a46",
+      "rollbackPath": "005.main.down.sql",
+      "rollbackChecksum": "ae794a86ce44954ca25c61ce4b78f2d4a117d8fc8e728255f539166d2147408d"
+    }
+  ]
+}

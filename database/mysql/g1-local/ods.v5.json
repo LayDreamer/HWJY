@@ -1,0 +1,67 @@
+{
+  "migrations": [
+    {
+      "version": "20261227.101",
+      "name": "G1-02 local ods",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "001.ods.sql",
+      "checksum": "ac6a10eb7c3a1acdbb5dfd145c900fedf48f57e87c67c3005af1036df9d69116",
+      "rollbackPath": "001.ods.down.sql",
+      "rollbackChecksum": "267b42a07e5990a2412ec990407691c2c0f9ee9e78f354fd56a7fe7337788c48",
+      "dependsOn": []
+    },
+    {
+      "version": "20261227.105",
+      "name": "G1-02 ods scope and round",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "002.ods.sql",
+      "checksum": "e6483474e4ea9ae3aefdbcf66879f4d17fe75e000d2436199b7d6dbe4cb7117f",
+      "rollbackPath": "002.ods.down.sql",
+      "rollbackChecksum": "ced5785b5ca2ed1d2c61fc31778880d07869570cc1be2ff1a482a757347b1216",
+      "dependsOn": [
+        "20261227.101"
+      ]
+    },
+    {
+      "version": "20261228.108",
+      "name": "G1-03 local ods",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "004.ods.sql",
+      "checksum": "c8acc44dd67c235622e06601570dffe57f090b64305e2b8fb5234b7c74a14e9b",
+      "rollbackPath": "004.ods.down.sql",
+      "rollbackChecksum": "196939cc211f7ccdc25b2432e4ebf0e478449e21a8f06f3a392f8f225a6fb6ad",
+      "dependsOn": [
+        "20261227.105"
+      ]
+    },
+    {
+      "version": "20261228.110",
+      "name": "G103 R1 ods",
+      "provider": "MySql",
+      "direction": "Forward",
+      "dependsOn": [
+        "20261228.108"
+      ],
+      "path": "005.ods.sql",
+      "checksum": "9b3ff9292d002624fa8f8658778b9f46028ee52ee821fed549286e76c51156ed",
+      "rollbackPath": "005.ods.down.sql",
+      "rollbackChecksum": "ea8f1cad167a6f2a7731bd21dfc4267448af7ac8a911743eacec695080bebe28"
+    },
+    {
+      "version": "20261228.112",
+      "name": "R1 indexed snapshot comparison",
+      "provider": "MySql",
+      "direction": "Forward",
+      "dependsOn": [
+        "20261228.110"
+      ],
+      "path": "006.ods.sql",
+      "checksum": "8970cd96a8fedda62bcaacb09f6a120b0addfd8fcd2385f102dfecfaf7939607",
+      "rollbackPath": "006.ods.down.sql",
+      "rollbackChecksum": "87dedc0c8d5d3c76afabcd68e2bd99a6730a0dccc01acf486e7264c851fb4b3d"
+    }
+  ]
+}

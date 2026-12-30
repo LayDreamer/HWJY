@@ -1,0 +1,304 @@
+using HWJY.Collector.Core;
+using System.Diagnostics;
+using System.Text.Json;
+using HWJY.Data.Contracts;
+using HWJY.Collector.Nanda;
+using HWJY.Data;
+using MySqlConnector;
+
+// A dedicated host owns the loop. SQL owns the durable queue.
+internal sealed class SandboxWorker(ICollectionRuntime env)
+{
+    private (SourceProfile Profile,int Version,ApprovedKeys Roster) Load(string alias)
+    {
+        using var db=new Sql(env.Open(env.Settings.Main,"g1_query"));
+        var source=env.Source(alias);
+        var p=db.Read("""
+            SELECT page_size,timeout_sec,retries,version_no FROM int_nd_setting
+            WHERE alias_name=@p0 AND enabled=1
+            """,r=>source with{Page=r.GetInt32(0),Timeout=r.GetInt32(1),Retries=r.GetInt32(2),ProfileVersion=r.GetInt32(3)},alias).Single();
+        var rev=SourcePolicy.Revision(db,p,env.Settings.Org);
+        if(!env.Local && p.ProfileVersion<source.ProfileVersion) throw new InvalidDataException("G1.Profile");
+        var roster=SourcePolicy.Resolve(db,env,p,rev);
+        return (roster.Bind(env,p,rev),rev,roster);
+    }
+    public void Health()
+    {
+        using var main=new Sql(env.Open(env.Settings.Main,"g1_query"));
+        using var ods=new Sql(env.Open(env.Settings.Ods,"g1_ods_query"));
+        if(main.Number("""
+            SELECT COUNT(*) FROM pub_worker_lease WHERE resource_key='sandbox'
+              AND holder_id=IS_USED_LOCK('hwjy-g103-worker') AND expires_at>UTC_TIMESTAMP(6)
+            """)!=1 || ods.Number("SELECT 1")!=1) throw new InvalidOperationException("G1.Unhealthy");
+        Console.WriteLine("Worker healthy");
+    }
+    public async Task Preflight()
+    {
+        using var main=new Sql(env.Open(env.Settings.Main,"g1_govern"));
+        int failed=0;
+        foreach(var source in env.Settings.Sources.Where(p=>p.Objects.All(o=>o.Columns!=null)))
+        {
+            var (p,_,roster)=Load(source.Alias);
+            await using var snap=(NandaSnapshot)await NandaSnapshot.Open(env.Reader(p),p,default,roster);
+            foreach(var obj in p.Objects)
+            {
+                string result;
+                try
+                {
+                    var check=await snap.Inspect(obj,default);
+                    if(check.Count>obj.Limits.Rows) throw new InvalidDataException("G1.Budget");
+                    result=snap.Plans[obj.Name];
+                }
+                catch(InvalidDataException ex) {result="Disabled "+ex.Message;failed++;}
+                main.Write("""
+                    INSERT INTO int_nd_plan VALUES(@p0,@p1,@p2,@p3,UTC_TIMESTAMP(6))
+                    ON DUPLICATE KEY UPDATE profile_version=@p2,result=@p3,checked_at=UTC_TIMESTAMP(6)
+                    """,p.Alias,obj.Id,p.ProfileVersion,result);
+                Console.WriteLine($"Plan {p.Alias}/{obj.Name} {result}");
+            }
+        }
+        if(failed>0) throw new InvalidDataException("G1.DisabledObjects");
+    }
+
+    public void Run(bool once)
+    {
+        if (!env.Extended) throw new InvalidOperationException("G1.Disabled");
+        using var data = new LocalData(env);
+        using var control = new Sql(env.Open(env.Settings.Main,"g1_govern"));
+        if (control.Number("SELECT GET_LOCK('hwjy-g103-worker',0)")!=1) throw new InvalidOperationException("G1.Busy");
+        control.Write("""
+            INSERT INTO pub_worker_lease(resource_key,holder_id,fencing_token,expires_at)
+            VALUES('sandbox',CONNECTION_ID(),1,UTC_TIMESTAMP(6)+INTERVAL 90 SECOND)
+            ON DUPLICATE KEY UPDATE holder_id=CONNECTION_ID(),fencing_token=fencing_token+1,expires_at=UTC_TIMESTAMP(6)+INTERVAL 90 SECOND
+            """);
+        using var stopping=new CancellationTokenSource();
+        var epoch=control.Number("SELECT fencing_token FROM pub_worker_lease WHERE resource_key='sandbox'");
+        void Ownership()
+        {
+            if (control.Write("""
+                UPDATE pub_worker_lease SET expires_at=UTC_TIMESTAMP(6)+INTERVAL 90 SECOND
+                 WHERE resource_key='sandbox' AND holder_id=CONNECTION_ID() AND fencing_token=@p0
+                  AND expires_at>UTC_TIMESTAMP(6) AND IS_USED_LOCK('hwjy-g103-worker')=CONNECTION_ID()
+                """,epoch)!=1) throw new InvalidOperationException("G1.Fenced");
+        }
+        void Tick()
+        {
+            if (control.Number("SELECT IS_USED_LOCK('hwjy-g103-worker')=CONNECTION_ID()")!=1) throw new InvalidOperationException("G1.Busy");
+            Ownership();
+            control.Write("UPDATE int_nd_task SET state='Cancelled' WHERE state='Cancelling' AND heartbeat<UTC_TIMESTAMP(6)-INTERVAL 90 SECOND");
+            var job=data.Transact(db=>
+            {
+                var row=db.Read("""
+                    SELECT t.id,t.alias_name,t.kind,t.actor,t.run_id,t.fence,t.cycle,t.selection,t.policy_revision
+                    FROM int_nd_task t JOIN int_nd_setting s ON t.alias_name=s.alias_name AND s.enabled=1
+                    WHERE t.org_id=@p0 AND ((t.state='Queued' AND t.due_at<=UTC_TIMESTAMP(6))
+                       OR (t.state='Running' AND t.heartbeat<UTC_TIMESTAMP(6)-INTERVAL 90 SECOND))
+                    ORDER BY t.due_at,t.id LIMIT 1 FOR UPDATE
+                    """,r=>(Id:r.GetInt64(0),Alias:r.GetString(1),Kind:r.GetString(2),Actor:r.GetInt64(3),
+                        Round:Sql.Optional(r,4),Fence:r.GetInt64(5)+1,Cycle:r.GetInt32(6),Range:Sql.Optional(r,7),Policy:r.GetInt32(8)),data.Settings.Org).SingleOrDefault();
+                if(row.Id!=0) db.Write("UPDATE int_nd_task SET state='Running',fence=@p1,heartbeat=UTC_TIMESTAMP(6) WHERE id=@p0",row.Id,row.Fence);
+                return row;
+            });
+            if(job.Id==0)
+            {
+                using var ods=data.Ods();
+                if(ods.Number("SELECT EXISTS(SELECT 1 FROM int_projection_work WHERE state='Pending' OR state='Running' AND lease_until<UTC_TIMESTAMP(6))")==1)
+                    new Projector(data,epoch).Drain();
+                return;
+            }
+            long round=0;
+            try
+            {
+                var actor=new Actor(job.Actor,0,data.Settings.Org);
+                void Authorize()
+                {
+                    using var check=data.Main();
+                    var scope=new Queries(data,actor).Scope(check,job.Kind switch {"replay"=>"replay","backfill"=>"backfill",_=>"dispatch"},job.Alias);
+                    if(SourcePolicy.Revision(check,scope,actor.Org)!=job.Policy) throw new UnauthorizedAccessException();
+                }
+                Authorize();
+                if(job.Kind=="replay")
+                {
+                    round=Guard.Id(job.Round);
+                    var pub=new PublishedReader(data).Current(job.Alias,round) ?? throw new InvalidDataException("G1.Missing");
+                    var findings=SandboxProjection.Inspect(pub);
+                    using var main=data.Main();
+                    if(main.Number("SELECT COUNT(*) FROM v_nd_fact WHERE scope_version_id=@p0 AND org_id=@p1",round,actor.Org)!=pub.Tables.Sum(x=>x.Value.Count)
+                       || main.Number("SELECT COUNT(*) FROM v_nd_fact WHERE scope_version_id=@p0 AND org_id=@p1 AND review_note<>''",round,actor.Org)!=findings.Count)
+                        throw new InvalidDataException("G1.Replay");
+                }
+                else round=Capture(job.Alias,$"nd-{job.Id}-{job.Cycle}",()=>
+                {
+                    Ownership();
+                    Authorize();
+                    return control.Write("UPDATE int_nd_task SET heartbeat=UTC_TIMESTAMP(6) WHERE id=@p0 AND fence=@p1 AND state='Running'",job.Id,job.Fence)==1;
+                },job.Range==null?null:JsonSerializer.Deserialize<Selection>(job.Range),CancellationToken.None,job.Fence,epoch,job.Policy).GetAwaiter().GetResult();
+                Ownership();
+                Authorize();
+                new Projector(data,epoch).Drain();
+                Ownership();
+                if (control.Number("SELECT COUNT(*) FROM std_projection_applied WHERE projector_id=@p0 AND scope_version_id=@p1 AND visible=1",job.Alias,round)!=1)
+                    throw new InvalidDataException("G1.Pending");
+                if(control.Write("""
+                    UPDATE int_nd_task SET run_id=@p2,last_error=IF(state='Cancelling','PublishedBeforeCancel',NULL),state=IF(state='Cancelling','Cancelled',IF(period_sec>0,'Queued','Done')),heartbeat=UTC_TIMESTAMP(6),
+                    due_at=UTC_TIMESTAMP(6)+INTERVAL period_sec SECOND,cycle=cycle+(period_sec>0 AND state='Queued')
+                    WHERE id=@p0 AND fence=@p1 AND state IN ('Running','Cancelling')
+                    """,job.Id,job.Fence,round)!=1) throw new InvalidOperationException("G1.Fenced");
+                Console.WriteLine($"Task {job.Id} completed round={round}");
+            }
+            catch(Exception ex)
+            {
+                Ownership();
+                var code=ex is MySqlException sql ? $"MySql.{sql.Number}" : ex is UnauthorizedAccessException ? "G1.Scope" :
+                    ex.Message.StartsWith("G1.") && ex.Message.Length<50 ? ex.Message : "G1.Worker";
+                control.Write("""
+                    UPDATE int_nd_task SET state=IF(state='Cancelling','Cancelled','Failed'),last_error=@p2,heartbeat=UTC_TIMESTAMP(6)
+                    WHERE id=@p0 AND fence=@p1 AND state IN ('Running','Cancelling')
+                    """,job.Id,job.Fence,code);
+                Console.Error.WriteLine($"Task {job.Id} {code}");
+                if(once) throw;
+            }
+        }
+        try
+        {
+            if(once) { Tick(); return; }
+            Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;stopping.Cancel();};
+            using var signal=OperatingSystem.IsWindows()?null:System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGTERM,ctx=>{ctx.Cancel=true; stopping.Cancel();});
+            var marker=env.Local?Path.Combine(Environment.GetEnvironmentVariable("HWJY_G1_ROOT")!,"lab","stop-"+Environment.ProcessId+"-"+System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks):null;
+            using var watcher=new Timer(_=>{ if(File.Exists(marker)) stopping.Cancel(); },null,0,250);
+            while(!stopping.IsCancellationRequested)
+            {
+                try { Tick(); }
+                catch(Exception e) { Console.Error.WriteLine($"G1.Tick {e.GetType().Name}"); Ownership(); }
+                stopping.Token.WaitHandle.WaitOne(2000);
+            }
+        }
+        finally {control.Number("SELECT RELEASE_LOCK('hwjy-g103-worker')");}
+    }
+
+    public async Task<long> Capture(string alias,string key,Func<bool>? pulse=null,Selection? selection=null,CancellationToken stop=default,
+        long taskFence=0,long epoch=0,int? expectedRevision=null)
+    {
+        if (!env.Extended) throw new InvalidOperationException("G1.Disabled");
+        var (p,revision,roster)=Load(alias);
+        using var center=new Sql(env.Open(env.Settings.Ods,"g1_center"));
+        using var instanceLock=center.Lock("capture-"+p.Instance);
+        if(expectedRevision!=null && expectedRevision!=revision) throw new UnauthorizedAccessException();
+        SourcePolicy.Fence(center,p,env.Settings.Org,revision);
+        if(center.Number("SELECT MIN(profile_ver) FROM int_source_object WHERE source_instance_id=@p0",p.Instance)<p.ProfileVersion)
+        {
+            await using var snap=(NandaSnapshot)await NandaSnapshot.Open(env.Reader(p),p,default,roster);
+            var configs=new Dictionary<long,string>();
+            foreach(var obj in p.Objects)
+            {
+                var schema=await snap.Inspect(obj,default);
+                if(center.Number("SELECT COUNT(*) FROM int_source_object WHERE id=@p0 AND schema_digest=@p1 AND source_instance_id=@p2",obj.Id,schema.Schema,p.Instance)!=1)
+                    throw new InvalidDataException("G1.Schema");
+                configs[obj.Id]=snap.Configuration(obj);
+            }
+            using var policy=new Sql(env.Open(env.Settings.Main,"g1_query"));
+            var minimum=policy.Number("SELECT minimum_version FROM int_nd_policy WHERE alias_name=@p0 AND enabled=1 AND revision=@p1",alias,revision);
+            center.Write("START TRANSACTION");
+            try
+            {
+                foreach(var entry in configs)
+                    if(center.Write("""
+                        UPDATE int_source_object SET profile=@p1,profile_ref=@p2,profile_ver=@p3 WHERE id=@p0 AND profile_ver<@p3
+                        AND NOT EXISTS(SELECT 1 FROM int_run r WHERE r.source_object_id=@p0 AND r.state IN ('Queued','Running')
+                          AND r.profile_ver>=@p4)
+                        """,entry.Key,entry.Value,p.Fingerprint,p.ProfileVersion,minimum)!=1) throw new InvalidOperationException("G1.Busy");
+                center.Write("COMMIT");
+            }
+            catch {center.Write("ROLLBACK");throw;}
+        }
+        using var authorization=new Sql(env.Open(env.Settings.Main,"g1_query"));
+        bool Authorized()=>SourcePolicy.Revision(authorization,p,env.Settings.Org)==revision;
+        if(!Authorized()) throw new UnauthorizedAccessException();
+        Window? range=null;
+        if(selection!=null)
+        {
+            using var data=new LocalData(env);
+            var prior=new PublishedReader(data).Current(alias) ?? throw new InvalidOperationException("G1.Missing");
+            if(center.Number("SELECT COUNT(*) FROM int_run WHERE id=@p0 AND state='Published' AND id=(SELECT MAX(id) FROM int_run WHERE source_object_id=@p1 AND state='Published')",prior.Round,p.Objects[0].Id)!=1)
+                throw new InvalidOperationException("G1.Stale");
+            using var checkpoint=data.Ods();
+            if(prior.Contract!=p.Fingerprint || p.Objects.Any(o=>o.Budget!=null) ||
+                !p.Objects.Any(o=>o.Name==selection.Table) ||
+                checkpoint.Number("""
+                    SELECT COUNT(*) FROM int_run r JOIN int_source_object o ON r.source_object_id=o.id
+                    JOIN int_checkpoint c ON c.source_object_id=o.id AND c.scope_key=r.scope_key
+                    WHERE r.round_id=@p0 AND r.state='Published' AND o.source_instance_id=@p1 AND r.scope_key=@p2
+                    AND c.scope_version_id=r.id AND o.schema_digest=r.schema_digest AND r.profile->>'$.ref'=@p3
+                    AND o.profile_ref=@p3 AND o.profile_ver=@p4 AND o.enabled=1
+                    """,prior.Round,p.Instance,p.Company.ToString(),p.Fingerprint,p.ProfileVersion)!=p.Objects.Length)
+                throw new InvalidOperationException("G1.Stale");
+            var first=Guard.Id(selection.First);
+            var last=Guard.Id(selection.Last);
+            var rows=prior.Rows(selection.Table);
+            range=new(selection.Table,first,last,rows.Where(x=>long.Parse(x.SourceId)<first).Select(x=>x.Payload).ToArray(),
+                rows.Where(x=>long.Parse(x.SourceId)>last).Select(x=>x.Payload).ToArray());
+        }
+        var round=center.Number("CALL sp_nd_schedule(@p0,@p1,0)",p.Instance,key);
+        if (center.Number("SELECT COUNT(*) FROM int_run WHERE id=@p0 AND state='Published'",round)==1) return round;
+        var start=new ProcessStartInfo("dotnet"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true};
+        foreach (var arg in new[]{Path.Combine(AppContext.BaseDirectory,"HWJY.Collector.Nanda.dll"),alias,key,
+            p.Page.ToString(),p.Timeout.ToString(),p.Retries.ToString(),p.ProfileVersion.ToString()}) start.ArgumentList.Add(arg);
+        using var roundLock=center.Lock("r1-"+round);
+        center.Write("INSERT INTO int_nd_guard VALUES(@p0,CONNECTION_ID()) ON DUPLICATE KEY UPDATE connection_id=CONNECTION_ID()",round);
+        start.ArgumentList.Add("authorized");
+        if(pulse!=null && !pulse()) throw new OperationCanceledException();
+        if(env is ConfiguredRuntime configured) configured.RestrictAgent(start,p);
+        using var child=Process.Start(start)!;
+        var exit=child.WaitForExitAsync();
+        try
+        {
+            await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new CaptureInput(roster,range,revision)));
+            var line=child.StandardOutput.ReadLineAsync();
+            var heartbeat=Task.Delay(250);
+            while(true)
+            {
+                if(await Task.WhenAny(line,heartbeat)==heartbeat)
+                {
+                    if(!Authorized() || stop.IsCancellationRequested || pulse?.Invoke()==false) break;
+                    heartbeat=Task.Delay(250);
+                    continue;
+                }
+                var message=await line;
+                if(message==null) break;
+                line=child.StandardOutput.ReadLineAsync();
+                if(!message.StartsWith("Permit ",StringComparison.Ordinal))
+                {
+                    Console.WriteLine(message);
+                    continue;
+                }
+                // The agent cannot grant itself permission. Bind a fresh grant
+                // to this exact claim, attempt, supervisor and frozen contract.
+                var ticket=message[7..];
+                if(!Authorized() || stop.IsCancellationRequested || pulse?.Invoke()==false) break;
+                if(center.Write("""
+                    INSERT INTO int_nd_permit(round_id,attempt_no,connection_id,org_id,instance_name,company_id,
+                        revision,profile_ref,task_key,task_fence,worker_epoch,claim_token)
+                    SELECT id,attempt_no,CONNECTION_ID(),@p0,@p1,@p2,@p3,@p4,schedule_key,@p5,@p6,fencing_token
+                     FROM int_run WHERE id=@p7 AND schedule_key=@p8 AND state='Running'
+                      AND CONCAT(id,'/',attempt_no,'/',fencing_token)=@p9 AND profile->>'$.ref'=@p4
+                    """,env.Settings.Org,p.Instance,p.Company,revision,p.Fingerprint,taskFence,epoch,round,key,ticket)!=1)
+                    throw new InvalidOperationException("G1.Permit");
+                await child.StandardInput.WriteLineAsync(ticket);
+            }
+            if(line.IsCompletedSuccessfully && line.Result==null) await exit;
+        }
+        finally
+        {
+            if(!child.HasExited)
+            {
+                roundLock.Dispose();
+                try { await child.StandardInput.WriteLineAsync("cancel"); } catch(IOException) {}
+                if(await Task.WhenAny(exit,Task.Delay(8000))!=exit && !child.HasExited) child.Kill(true);
+            }
+            await exit;
+        }
+        if(center.Number("SELECT COUNT(*) FROM int_run WHERE round_id=@p0 AND state='Published'",round)!=p.Objects.Length)
+            throw new InvalidOperationException("G1.Collection");
+        return round;
+    }
+}

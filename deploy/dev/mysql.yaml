@@ -1,0 +1,43 @@
+name: hwjy
+
+services:
+  mysql:
+    image: mysql:8.4.11@sha256:0f51e63e537a1f176423fa03ef559aabe6fa4372a53160a44bc7e75da7d15364
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root
+      TZ: UTC
+    secrets:
+      - mysql_root
+    # Use server flags because Windows bind-mounted cnf files may be world writable.
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --lower-case-table-names=1
+      - --default-time-zone=+00:00
+      - --mysqlx=OFF
+    ports:
+      - "127.0.0.1:3306:3306"
+    networks: [db]
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./scripts/mysql-local.sh:/opt/hwjy/mysql-local.sh:ro
+    healthcheck:
+      test: ["CMD", "bash", "/opt/hwjy/mysql-local.sh", "--batch", "--skip-column-names", "-e", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+networks:
+  db:
+    driver: bridge
+
+volumes:
+  mysql_data:
+
+secrets:
+  mysql_root:
+    file: ./.secrets/mysql_root

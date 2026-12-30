@@ -41,6 +41,10 @@ public sealed class P0T4HostIsolationTests
         var beforeStart = GetSchemaSignature(connection);
         using var host = new T4HostFactory(config.ConfigCenterPath);
         var cloud = host.Services.GetRequiredService<FreeSqlCloud>();
+        var actions = host.Services.GetRequiredService<Microsoft.AspNetCore.Mvc.Infrastructure.IActionDescriptorCollectionProvider>();
+        Assert.DoesNotContain(actions.ActionDescriptors.Items, a =>
+            a is Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor c &&
+            c.ControllerTypeInfo.Assembly == typeof(Hwjy.Public.CatalogService).Assembly);
 
         // 本用例的职责是"全库隔离"：Host 必须连到 T4 专用 schema，且自动建库/结构同步/Seed 全部关闭时
         // 不得改动任何结构。种子数据由 Seed 流程负责，不在 release baseline 迁移内，因此不校验行数。
@@ -132,7 +136,15 @@ public sealed class P0T4HostIsolationTests
     {
         var scope = T4ConfigScope.Create();
         var manifestPath = FindRepositoryFile("database", "mysql", "manifest.json");
-        var guard = new Dictionary<string, object> { ["enabled"] = true, ["manifestPath"] = manifestPath };
+        using var session = new MySqlConnection(connection);
+        session.Open();
+        var guard = new Dictionary<string, object> {
+            ["enabled"] = true, ["manifestPath"] = manifestPath, ["logManifestPath"] = manifestPath,
+            ["serverUuid"] = new MySqlCommand("select @@server_uuid",session).ExecuteScalar(),
+            ["database"] = T4Schema, ["logDatabase"] = T4Schema,
+            ["account"] = new MySqlCommand("select current_user()",session).ExecuteScalar(),
+            ["logAccount"] = new MySqlCommand("select current_user()",session).ExecuteScalar()
+        };
         var logDb = new Dictionary<string, object> { ["key"] = "logdb", ["assemblyNames"] = new[] { "ZhonTai.Admin" }, ["includeEntityDbs"] = new[] { "Log" }, ["excludeEntityDbs"] = Array.Empty<string>(), ["createDb"] = false, ["syncStructure"] = false, ["syncData"] = false, ["type"] = "MySql", ["connectionString"] = connection };
         var db = new Dictionary<string, object> { ["key"] = "admindb", ["assemblyNames"] = new[] { "ZhonTai.Admin" }, ["includeEntityDbs"] = Array.Empty<string>(), ["excludeEntityDbs"] = new[] { "Log" }, ["createDb"] = false, ["syncStructure"] = false, ["syncData"] = false, ["syncUpdateData"] = false, ["generateData"] = false, ["type"] = "MySql", ["connectionString"] = connection, ["dbs"] = new[] { logDb } };
         File.WriteAllText(Path.Combine(scope.ConfigCenterPath, "dbconfig.P0T4HostIsolation.json"), JsonSerializer.Serialize(new Dictionary<string, object> { ["DbConfig"] = db, ["P0SchemaGuard"] = guard }));

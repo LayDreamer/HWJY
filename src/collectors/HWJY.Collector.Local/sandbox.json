@@ -1,0 +1,2218 @@
+[
+  {
+    "alias": "master",
+    "instance": "G103-master",
+    "company": 7307,
+    "database": "hwjy_nd_sandbox",
+    "profileVersion": 4,
+    "page": 64,
+    "timeout": 20,
+    "retries": 2,
+    "strategy": "ConsistentKeyset",
+    "objects": [
+      {
+        "id": 401,
+        "name": "Company",
+        "pk": "id",
+        "scope": "id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "sname",
+          "active",
+          "delete"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "sname": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "active": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "delete": [
+            "int(11)",
+            "NO",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 402,
+        "name": "Product",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "time",
+        "fields": [
+          "id",
+          "company_id",
+          "catgory_id",
+          "name",
+          "pcode",
+          "time",
+          "spec",
+          "pack_level",
+          "pack_rate",
+          "pure",
+          "delete",
+          "is_checked"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "catgory_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "name": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pcode": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "time": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "spec": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pack_level": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pack_rate": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pure": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "delete": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "is_checked": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 403,
+        "name": "Distributer",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "company_p_id",
+          "company_b_id",
+          "dcatgory_id",
+          "name",
+          "status",
+          "area",
+          "delete"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "company_p_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "company_b_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "dcatgory_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "name": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "status": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "area": [
+            "varchar(2000)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "delete": [
+            "int(11)",
+            "NO",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 404,
+        "name": "Catgory",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "parent_id",
+          "name"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "parent_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "name": [
+            "varchar(45)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ]
+        }
+      },
+      {
+        "id": 405,
+        "name": "DCatgory",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "parent_id",
+          "name"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "parent_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "name": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "alias": "pack",
+    "instance": "G103-pack",
+    "company": 7307,
+    "database": "hwjy_nd_sandbox",
+    "profileVersion": 4,
+    "page": 64,
+    "timeout": 20,
+    "retries": 2,
+    "strategy": "ConsistentKeyset",
+    "objects": [
+      {
+        "id": 406,
+        "name": "ApplyCode",
+        "pk": "id",
+        "scope": "companyID",
+        "time": "createTime",
+        "fields": [
+          "id",
+          "companyID",
+          "orderNo",
+          "amount",
+          "status",
+          "createTime",
+          "parentID",
+          "ruleID"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "companyID": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "orderNo": [
+            "varchar(64)",
+            "NO",
+            "utf8mb4_unicode_ci"
+          ],
+          "amount": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "status": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "createTime": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "parentID": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "ruleID": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 407,
+        "name": "ApplyCodeCfgRule",
+        "pk": "id",
+        "scope": "companyID",
+        "time": "createTime",
+        "fields": [
+          "id",
+          "companyID",
+          "type",
+          "length",
+          "status",
+          "createTime"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "companyID": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "type": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "length": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "status": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "createTime": [
+            "datetime",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 408,
+        "name": "GenCodeResult",
+        "pk": "id",
+        "scope": "companyID",
+        "time": "createTime",
+        "fields": [
+          "id",
+          "companyID",
+          "orderID",
+          "cfgID",
+          "codelen",
+          "idx",
+          "createTime"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "companyID": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "orderID": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "cfgID": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "codelen": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "idx": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "createTime": [
+            "datetime",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 409,
+        "name": "PTask",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "pack_time",
+        "fields": [
+          "id",
+          "company_id",
+          "product_id",
+          "ptorder",
+          "pack_time",
+          "batchno",
+          "pack_level",
+          "pack_rate",
+          "count",
+          "status",
+          "line_id"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "ptorder": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pack_time": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "batchno": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pack_level": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pack_rate": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "status": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "line_id": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 410,
+        "name": "CodeRelation",
+        "pk": "id",
+        "scope": "task",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "ptask_id",
+          "parent_id",
+          "code",
+          "acode",
+          "bcode",
+          "unpack",
+          "count"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "ptask_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "parent_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "code": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "acode": [
+            "varchar(128)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "bcode": [
+            "varchar(128)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "unpack": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "count": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 411,
+        "name": "Line",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "bind_time",
+        "fields": [
+          "id",
+          "company_id",
+          "line_id",
+          "status",
+          "bind_time"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "line_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "status": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "bind_time": [
+            "datetime",
+            "YES",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "alias": "flow",
+    "instance": "G103-flow",
+    "company": 7307,
+    "database": "hwjy_nd_sandbox",
+    "profileVersion": 4,
+    "page": 64,
+    "timeout": 20,
+    "retries": 2,
+    "strategy": "ConsistentKeyset",
+    "objects": [
+      {
+        "id": 412,
+        "name": "Sheet",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "io_time",
+        "fields": [
+          "id",
+          "company_id",
+          "sorder",
+          "type",
+          "subtype",
+          "from_id",
+          "to_id",
+          "count",
+          "ptask_id",
+          "status",
+          "io_time",
+          "product_id",
+          "unit",
+          "user_id",
+          "pack_rate"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "sorder": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "type": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "subtype": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "from_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "to_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "ptask_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "status": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "io_time": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "unit": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "user_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "pack_rate": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ]
+        }
+      },
+      {
+        "id": 413,
+        "name": "SheetItem",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "sheet_id",
+          "product_id",
+          "batchno",
+          "count",
+          "unitcount",
+          "pack_rate"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "sheet_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "batchno": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "unitcount": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "pack_rate": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ]
+        }
+      },
+      {
+        "id": 414,
+        "name": "SheetDetail",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "io_time",
+        "fields": [
+          "id",
+          "company_id",
+          "sheet_id",
+          "product_id",
+          "code",
+          "batchno",
+          "count",
+          "pack_level",
+          "pack_rate",
+          "io_time"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "sheet_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "code": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "batchno": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "pack_level": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pack_rate": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "io_time": [
+            "datetime",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 415,
+        "name": "Stock",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "product_id",
+          "count",
+          "incount",
+          "outcount"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "incount": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "outcount": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 416,
+        "name": "StockItem",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "product_id",
+          "batchno",
+          "count",
+          "incount",
+          "outcount"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "batchno": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "incount": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "outcount": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 417,
+        "name": "StockDetail",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "product_id",
+          "batchno",
+          "code",
+          "count",
+          "incount",
+          "outcount",
+          "pack_level",
+          "pack_rate"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "batchno": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "code": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "incount": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "outcount": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "pack_level": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "pack_rate": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ]
+        }
+      },
+      {
+        "id": 440,
+        "name": "User",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "alias": "campaign",
+    "instance": "G103-campaign",
+    "company": 7307,
+    "database": "hwjy_nd_sandbox",
+    "profileVersion": 4,
+    "page": 64,
+    "timeout": 20,
+    "retries": 2,
+    "strategy": "ConsistentKeyset",
+    "objects": [
+      {
+        "id": 418,
+        "name": "Sails",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "start_time",
+        "fields": [
+          "id",
+          "company_id",
+          "sheet_type",
+          "name",
+          "start_time",
+          "end_time",
+          "policy_type",
+          "status",
+          "delete",
+          "srule_id",
+          "product_id"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "sheet_type": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "name": [
+            "varchar(45)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "start_time": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "end_time": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "policy_type": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "status": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "delete": [
+            "tinyint(4)",
+            "YES",
+            ""
+          ],
+          "srule_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 419,
+        "name": "SailsDetail",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "sails_id",
+          "sails_sheet_id"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "sails_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "sails_sheet_id": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 420,
+        "name": "SailsPolicy",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "sails_id",
+          "prize_id",
+          "win_rate",
+          "carton",
+          "prize_quota"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "sails_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "prize_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "win_rate": [
+            "float",
+            "YES",
+            ""
+          ],
+          "carton": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "prize_quota": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 421,
+        "name": "Prize",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "create_date",
+        "fields": [
+          "id",
+          "company_id",
+          "type",
+          "name",
+          "delete",
+          "create_date"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "type": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "name": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "delete": [
+            "tinyint(4)",
+            "YES",
+            ""
+          ],
+          "create_date": [
+            "datetime",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 422,
+        "name": "RateDistPlan",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "sails_id",
+          "prize_id",
+          "win_rate",
+          "prize_count",
+          "code_count",
+          "qry_count",
+          "win_count"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "sails_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "prize_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "win_rate": [
+            "float",
+            "YES",
+            ""
+          ],
+          "prize_count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "code_count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "qry_count": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "win_count": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 423,
+        "name": "SRule",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "name",
+          "sails_id",
+          "delete"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "name": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "sails_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "delete": [
+            "tinyint(4)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 424,
+        "name": "SRuleDetail",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "srule_id",
+          "prize_id"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "srule_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "prize_id": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "alias": "events",
+    "instance": "G103-events",
+    "company": 7307,
+    "database": "hwjy_nd_sandbox",
+    "profileVersion": 4,
+    "page": 64,
+    "timeout": 20,
+    "retries": 2,
+    "strategy": "ConsistentKeyset",
+    "objects": [
+      {
+        "id": 425,
+        "name": "SailsScanLog",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "create_time",
+        "fields": [
+          "id",
+          "company_id",
+          "code",
+          "awardSailsID",
+          "product_id",
+          "win",
+          "create_time",
+          "proc"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "code": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "awardSailsID": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "product_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "win": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "create_time": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "proc": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 426,
+        "name": "SailsCodeQuery",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "create_time",
+        "fields": [
+          "id",
+          "company_id",
+          "sails_id",
+          "code",
+          "policy_type",
+          "win",
+          "create_time"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "sails_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "code": [
+            "varchar(45)",
+            "NO",
+            "utf8mb4_unicode_ci"
+          ],
+          "policy_type": [
+            "tinyint(4)",
+            "YES",
+            ""
+          ],
+          "win": [
+            "tinyint(4)",
+            "NO",
+            ""
+          ],
+          "create_time": [
+            "datetime",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 427,
+        "name": "Winner",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "win_date",
+        "fields": [
+          "id",
+          "company_id",
+          "code",
+          "point_id",
+          "prize_id",
+          "prize_type",
+          "win_date",
+          "fetch_date",
+          "status",
+          "amount",
+          "delete"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "code": [
+            "varchar(200)",
+            "YES",
+            "utf8mb4_unicode_ci"
+          ],
+          "point_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "prize_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "prize_type": [
+            "tinyint(4)",
+            "YES",
+            ""
+          ],
+          "win_date": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "fetch_date": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "status": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "amount": [
+            "float",
+            "YES",
+            ""
+          ],
+          "delete": [
+            "tinyint(4)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 428,
+        "name": "FailCodeRecords",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "create_date",
+        "fields": [
+          "id",
+          "company_id",
+          "code",
+          "prize_id",
+          "create_date",
+          "valid",
+          "prize_type"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "code": [
+            "varchar(200)",
+            "NO",
+            "latin1_swedish_ci"
+          ],
+          "prize_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "create_date": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "valid": [
+            "tinyint(4)",
+            "NO",
+            ""
+          ],
+          "prize_type": [
+            "tinyint(255)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 429,
+        "name": "wx_mch_pay_log",
+        "pk": "id",
+        "scope": "mock_scope",
+        "time": "created_at",
+        "fields": [
+          "id",
+          "mock_scope",
+          "created_at",
+          "code",
+          "trade_no",
+          "mch_id",
+          "amount",
+          "payment_time",
+          "status"
+        ],
+        "columns": {
+          "id": [
+            "int(10) unsigned",
+            "NO",
+            ""
+          ],
+          "mock_scope": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "created_at": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "code": [
+            "varchar(32)",
+            "YES",
+            "utf8_general_ci"
+          ],
+          "trade_no": [
+            "varchar(32)",
+            "YES",
+            "utf8_general_ci"
+          ],
+          "mch_id": [
+            "varchar(32)",
+            "YES",
+            "utf8_general_ci"
+          ],
+          "amount": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "payment_time": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "status": [
+            "tinyint(4)",
+            "YES",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "alias": "redeem",
+    "instance": "G103-redeem",
+    "company": 7307,
+    "database": "hwjy_nd_sandbox",
+    "profileVersion": 4,
+    "page": 64,
+    "timeout": 20,
+    "retries": 2,
+    "strategy": "ConsistentKeyset",
+    "objects": [
+      {
+        "id": 430,
+        "name": "t_activity_user",
+        "pk": "id",
+        "scope": "mock_scope",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "mock_scope",
+          "type",
+          "parent_id",
+          "channel_id",
+          "del_flag"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "mock_scope": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "type": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "parent_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "channel_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "del_flag": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 431,
+        "name": "t_activity_channel",
+        "pk": "id",
+        "scope": "mock_scope",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "mock_scope",
+          "name",
+          "region_id",
+          "del_flag"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "mock_scope": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "name": [
+            "varchar(200)",
+            "NO",
+            "utf8mb4_general_ci"
+          ],
+          "region_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "del_flag": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 432,
+        "name": "t_activity_region",
+        "pk": "id",
+        "scope": "mock_scope",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "mock_scope",
+          "name",
+          "del_flag"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "mock_scope": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "name": [
+            "varchar(200)",
+            "NO",
+            "utf8mb4_general_ci"
+          ],
+          "del_flag": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 433,
+        "name": "t_activity_writeoff_channel",
+        "pk": "id",
+        "scope": "mock_scope",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "mock_scope",
+          "activity_user_id",
+          "channel_id",
+          "del_flag"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "mock_scope": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "activity_user_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "channel_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "del_flag": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 434,
+        "name": "t_activity_exchange_record",
+        "pk": "id",
+        "scope": "mock_scope",
+        "time": "create_time",
+        "fields": [
+          "id",
+          "mock_scope",
+          "shop_id",
+          "winner_id",
+          "code",
+          "prize_id",
+          "status",
+          "del_flag",
+          "create_time"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "mock_scope": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "shop_id": [
+            "varchar(5)",
+            "NO",
+            "utf8mb4_general_ci"
+          ],
+          "winner_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "code": [
+            "varchar(50)",
+            "NO",
+            "utf8mb4_general_ci"
+          ],
+          "prize_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "status": [
+            "varchar(128)",
+            "NO",
+            "utf8mb4_general_ci"
+          ],
+          "del_flag": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "create_time": [
+            "datetime",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 435,
+        "name": "t_activity_order",
+        "pk": "id",
+        "scope": "mock_scope",
+        "time": "create_time",
+        "fields": [
+          "id",
+          "mock_scope",
+          "order_no",
+          "shop_id",
+          "salesman_id",
+          "status",
+          "del_flag",
+          "create_time"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "mock_scope": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "order_no": [
+            "varchar(50)",
+            "NO",
+            "utf8mb4_general_ci"
+          ],
+          "shop_id": [
+            "varchar(5)",
+            "NO",
+            "utf8mb4_general_ci"
+          ],
+          "salesman_id": [
+            "varchar(5)",
+            "YES",
+            "utf8mb4_general_ci"
+          ],
+          "status": [
+            "varchar(128)",
+            "YES",
+            "utf8mb4_general_ci"
+          ],
+          "del_flag": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "create_time": [
+            "datetime",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 436,
+        "name": "t_activity_order_item",
+        "pk": "id",
+        "scope": "mock_scope",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "mock_scope",
+          "order_id",
+          "code",
+          "prize_id",
+          "del_flag"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "mock_scope": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "order_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "code": [
+            "varchar(50)",
+            "NO",
+            "utf8mb4_general_ci"
+          ],
+          "prize_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "del_flag": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 437,
+        "name": "Point",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "delete"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "delete": [
+            "tinyint(4)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 438,
+        "name": "WriteOffDetail",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "no_time",
+        "fields": [
+          "id",
+          "company_id",
+          "write_off_id",
+          "winner_id"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "write_off_id": [
+            "int(11)",
+            "YES",
+            ""
+          ],
+          "winner_id": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      },
+      {
+        "id": 439,
+        "name": "WriteOffItem",
+        "pk": "id",
+        "scope": "company_id",
+        "time": "create_date",
+        "fields": [
+          "id",
+          "company_id",
+          "point_id",
+          "prize_id",
+          "count",
+          "status",
+          "create_date",
+          "writeoff_date",
+          "user_id"
+        ],
+        "columns": {
+          "id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "company_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "point_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "prize_id": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "count": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "status": [
+            "int(11)",
+            "NO",
+            ""
+          ],
+          "create_date": [
+            "datetime",
+            "NO",
+            ""
+          ],
+          "writeoff_date": [
+            "datetime",
+            "YES",
+            ""
+          ],
+          "user_id": [
+            "int(11)",
+            "YES",
+            ""
+          ]
+        }
+      }
+    ]
+  }
+]

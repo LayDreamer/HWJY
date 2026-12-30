@@ -41,13 +41,13 @@ try {
     Must-Reject { Assert-GateReport -Path ($path + '.missing') -Mode Local -TestExitCode 0 }
     $fullSuites = $suites + @('HostMySqlAcceptanceTests', 'P0MigrationAcceptanceTests', 'P0T4HostIsolationTests', 'P0DataPermissionAcceptanceTests')
     $fullMethods = ($fullSuites | ForEach-Object { '<UnitTest id="' + $_ + '"><TestMethod className="ZhonTai.Admin.Tests.Acceptance.' + $_ + '" name="probe"/></UnitTest>' }) -join ''
-    $acceptances = @('DP01_to_DP06_RealJwtRbacAndOrgDataPermissionAreEnforced', 'LOG01_to_LOG08_RealHttpTraceErrorsAndStructuredLogsAreEnforced')
+    $acceptances = @('DP01_to_DP06_RealJwtRbacAndOrgDataPermissionAreEnforced', 'LOG01_to_LOG08_RealHttpTraceErrorsAndStructuredLogsAreEnforced', 'G0CategoryMigrationPreservesPlatformAndReplays')
     $fullMethods += ($acceptances | ForEach-Object { '<UnitTest id="' + $_ + '"><TestMethod className="ZhonTai.Admin.Tests.Acceptance.P0DataPermissionAcceptanceTests" name="' + $_ + '"/></UnitTest>' }) -join ''
     $executions = '<Results>' + (($fullSuites + $acceptances | ForEach-Object { '<UnitTestResult testId="' + $_ + '" outcome="Passed"/>' }) -join '') + '</Results>'
-    Write-Probe 17 17 17 $fullMethods
+    Write-Probe 18 18 18 $fullMethods
     Assert-GateReport -Path $path -Mode Full -TestExitCode 0
     foreach ($acceptance in $acceptances) {
-        Write-Probe 17 17 17 ($fullMethods -replace ('<UnitTest id="' + $acceptance + '">.*?</UnitTest>'), '')
+        Write-Probe 18 18 18 ($fullMethods -replace ('<UnitTest id="' + $acceptance + '">.*?</UnitTest>'), '')
         Must-Reject { Assert-GateReport -Path $path -Mode Full -TestExitCode 0 }
     }
     Write-Host 'Gate parser: valid report accepted; skipped, failed, empty, incomplete, missing and failed-run reports rejected.'

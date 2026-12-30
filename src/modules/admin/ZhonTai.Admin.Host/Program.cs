@@ -1,4 +1,10 @@
-﻿using Autofac;
+using HWJY.Marketing.CodeTrace;
+using HWJY.Marketing.Stocktake;
+using HWJY.Marketing.CampaignDesign;
+using HWJY.Data.UnitReview;
+using Autofac;
+using HWJY.Collector.Local;
+using HWJY.Data;
 using FreeScheduler;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -23,8 +29,31 @@ using DotNetCore.CAP.Messages;
 using System.Text.Encodings.Web;
 
 var workerMode = args.Any(arg => string.Equals(arg, "--worker", StringComparison.OrdinalIgnoreCase));
+var trialProfile = TrialModules.Resolve(workerMode);
+var traceLab = trialProfile.Enabled == "A03";
+var reviewLab = trialProfile.Enabled == "A04";
+var designLab = trialProfile.Enabled == "A06";
+var tracePort = traceLab ? int.Parse(Environment.GetEnvironmentVariable("CT_API_PORT")) : 0;
+HWJY.Collector.Core.ICollectionRuntime localCollection = null;
+if (Environment.GetEnvironmentVariable("HWJY_FORMAL_PROFILE")!=null || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("HWJY_G1_LOCAL")))
+{
+    if (workerMode || Environment.GetEnvironmentVariable("HWJY_PUB01") == "1")
+    {
+        Console.Error.WriteLine(workerMode ? "G1.NoScheduler" : "G1 and the PUB trial require separate database profiles.");
+        Environment.ExitCode = 2;
+        return;
+    }
+    localCollection = RuntimeFactory.Create();
+    var cfg = localCollection.Settings;
+    using var appCheck = localCollection.Open(cfg.Main, "g1_app");
+    using var logCheck = localCollection.Open(cfg.Log, "g1_log");
+    Environment.SetEnvironmentVariable("DbConfig__ConnectionString", localCollection.Connection(cfg.Main, "g1_app"));
+    Environment.SetEnvironmentVariable("DbConfig__Dbs__0__ConnectionString", localCollection.Connection(cfg.Log, "g1_log"));
+}
 var hostArgs = args.Where(arg => !string.Equals(arg, "--worker", StringComparison.OrdinalIgnoreCase)).ToArray();
 const string p0AcceptanceEnvironment = "P0DataPermissionAcceptance";
+bool CatalogEnabled(HostAppContext context) => !workerMode && context.Environment.IsDevelopment()
+    && Environment.GetEnvironmentVariable("HWJY_PUB01") == "1";
 
 static bool IsP0AcceptanceFixtureEnabled(HostAppContext context) =>
     context.Environment.IsEnvironment(p0AcceptanceEnvironment)
@@ -34,7 +63,7 @@ static bool IsP0AcceptanceFixtureEnabled(HostAppContext context) =>
         StringComparison.OrdinalIgnoreCase);
 
 // 宿主应用实例
-new HostApp(new HostAppOptions
+var host = new HostApp(new HostAppOptions
 {
     //前置配置FreeSql
     ConfigurePreFreeSql = (freeSql, dbConfig) =>
@@ -47,7 +76,7 @@ new HostApp(new HostAppOptions
     {
         if (dbConfig.Type == FreeSql.DataType.QuestDb)
         {
-            freeSqlBuilder.UseQuestDbRestAPI("http://localhost:9000", "admin", "quest");
+            freeSqlBuilder.UseQuestDbRestAPI(Environment.GetEnvironmentVariable("HWJY_QUEST_URL") ?? throw new InvalidOperationException("HWJY_QUEST_URL"), Environment.GetEnvironmentVariable("HWJY_QUEST_USER") ?? throw new InvalidOperationException("HWJY_QUEST_USER"), Environment.GetEnvironmentVariable("HWJY_QUEST_PASSWORD") ?? throw new InvalidOperationException("HWJY_QUEST_PASSWORD"));
         }
     },
     //配置FreeSql
@@ -62,12 +91,38 @@ new HostApp(new HostAppOptions
     ConfigurePreServices = context =>
     {
         DbKeys.LogDb = "logdb";
+        trialProfile.Validate(context);
+        if (traceLab) context.Services.AddTraceLab(context.Environment, AppInfo.GetRequiredService<DbConfig>(false), tracePort);
+        if (reviewLab) context.Services.AddScoped<HWJY.Data.Contracts.IUnitReviewLookup, UnitReviewService>();
+        if (designLab) DesignLab.AddOpenApi(context.Services);
+        if (trialProfile.Enabled != null)
+            context.Services.ConfigureSwaggerGen(o => o.OperationFilter<TrialOpenApi>());
+        if (localCollection != null)
+        {
+            var db = AppInfo.GetRequiredService<DbConfig>(false);
+            if (localCollection.Local && !context.Environment.IsDevelopment() || db.Dbs?.Length != 1 ||
+                new[] { db, db.Dbs[0] }.Any(c => c.CreateDb || c.SyncData || c.SyncUpdateData || c.GenerateData || c.SyncStructure))
+                throw new InvalidOperationException("G1.UnsafeConfiguration");
+            context.Services.AddLocalCollection(localCollection);
+        }
+        if (CatalogEnabled(context))
+        {
+            CatalogStartup.Verify(context.Configuration);
+            context.Services.ConfigureSwaggerGen(options =>
+            {
+                options.OperationFilter<CatalogOpenApi>();
+                options.SchemaFilter<CatalogOpenApi>();
+            });
+            context.Services.AddScoped<ZhonTai.Admin.Services.User.ICatalogScope, ZhonTai.Admin.Services.User.CatalogScope>();
+        }
 
         context.Services.Configure<TaskSchedulerConfig>(context.Configuration.GetSection("TaskScheduler"));
     },
     //配置后置服务
     ConfigurePostServices = context =>
     {
+        Hwjy.Messaging.Registration.AddReliableMessaging(context.Services, context.Configuration, workerMode);
+
         //添加cap事件总线
         var appConfig = AppInfo.GetRequiredService<AppConfig>(false);
         Assembly[] assemblies = AssemblyHelper.GetAssemblyList(appConfig.AssemblyNames);
@@ -171,6 +226,17 @@ new HostApp(new HostAppOptions
     // Worker 复用同一宿主装配，但只绑定本机随机端口，避免对外暴露第二套 API。
     ConfigureWebApplicationBuilder = builder =>
     {
+        if (localCollection != null)
+        {
+            var port = localCollection.ApiPort;
+            builder.Configuration["Kestrel:Endpoints:Default:Url"] = $"http://127.0.0.1:{port}";
+            builder.Configuration["Kestrel:Endpoints:Grpc:Url"] = $"http://127.0.0.1:{port + 1}";
+        }
+        if (traceLab)
+        {
+            builder.Configuration["Kestrel:Endpoints:Default:Url"] = $"http://127.0.0.1:{tracePort}";
+            builder.Configuration["Kestrel:Endpoints:Grpc:Url"] = $"http://127.0.0.1:{tracePort + 1}";
+        }
         if (workerMode)
         {
             builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -179,6 +245,24 @@ new HostApp(new HostAppOptions
     //配置Mvc。技术验收 API 不是生产 Host 的编译时引用，须在受控环境显式作为 ApplicationPart 注册。
     ConfigureMvcBuilder = (builder, context) =>
     {
+        // The Web SDK can discover referenced assemblies even without an explicit AddApplicationPart call.
+        var localApi = typeof(NandaService).Assembly;
+        builder.ConfigureApplicationPartManager(parts =>
+        {
+            foreach (var part in parts.ApplicationParts.OfType<Microsoft.AspNetCore.Mvc.ApplicationParts.AssemblyPart>()
+                         .Where(part => part.Assembly == localApi || part.Assembly == typeof(CodeTraceService).Assembly).ToArray())
+                parts.ApplicationParts.Remove(part);
+        });
+        if (localCollection != null || reviewLab) builder.AddApplicationPart(localApi);
+        if (trialProfile.Marketing) builder.AddApplicationPart(typeof(CodeTraceService).Assembly);
+        builder.AddMvcOptions(o => o.Conventions.Add(new TrialControllers(trialProfile.Enabled, localCollection != null)));
+        if (context.Environment.IsDevelopment()) builder.AddApplicationPart(typeof(Hwjy.G0.CategoryService).Assembly);
+        // Exclude the SDK-generated application part unless the isolated package opted in.
+        var catalogAssembly = typeof(Hwjy.Public.CatalogService).Assembly;
+        var parts = builder.PartManager.ApplicationParts;
+        foreach (var part in parts.Where(p => p.Name == catalogAssembly.GetName().Name).ToList())
+            parts.Remove(part);
+        if (CatalogEnabled(context)) builder.AddApplicationPart(catalogAssembly);
         if (IsP0AcceptanceFixtureEnabled(context))
         {
             builder.AddApplicationPart(Assembly.Load("ZhonTai.Admin.Tests"));
@@ -186,6 +270,10 @@ new HostApp(new HostAppOptions
     },
     ConfigureDynamicApiWithContext = (options, context) =>
     {
+        if (trialProfile.Marketing) options.AddAssemblyOptions(typeof(CodeTraceService).Assembly);
+        if (localCollection != null || reviewLab) options.AddAssemblyOptions(typeof(NandaService).Assembly);
+        if (context.Environment.IsDevelopment()) options.AddAssemblyOptions(typeof(Hwjy.G0.CategoryService).Assembly);
+        if (CatalogEnabled(context)) options.AddAssemblyOptions(typeof(Hwjy.Public.CatalogService).Assembly);
         // 测试程序集没有被生产 Host 引用。只有专用验收环境和显式开关同时开启时才反射登记。
         if (IsP0AcceptanceFixtureEnabled(context))
         {
@@ -198,6 +286,18 @@ new HostApp(new HostAppOptions
         var app = context.App;
         var env = app.Environment;
         var appConfig = app.Services.GetService<AppConfig>();
+
+        // AddDb supplies an externally constructed singleton. Release it after all hosted services
+        // stop in the local two-database stack, including its worker and the disabled catalog probe.
+        var trial = !workerMode && Environment.GetEnvironmentVariable("HWJY_PUB01") is "1" or "0"
+            && Environment.GetEnvironmentVariable("HWJY_PUB01_SERVER") != null;
+        var developmentStack = localCollection == null && Environment.GetEnvironmentVariable("DB_HOST") == "mysql"
+            && Environment.GetEnvironmentVariable("DB_PORT") == "3306";
+        if ((env.IsDevelopment() && (trial || developmentStack || trialProfile.Profile != null)) || env.IsEnvironment("G2Isolated"))
+        {
+            var databases = app.Services.GetRequiredService<FreeSql.FreeSqlCloud>();
+            app.Lifetime.ApplicationStopped.Register(((IDisposable)databases).Dispose);
+        }
 
         #region 新版Api文档
 
@@ -220,7 +320,15 @@ new HostApp(new HostAppOptions
     {
         //options.DocExpansion(Swashbuckle.AspNetCore.SwaggerUI.DocExpansion.Full);
     }
-}).Run(hostArgs, typeof(Program).Assembly);
+});
+
+try { host.Run(hostArgs, typeof(Program).Assembly); }
+catch (CatalogStartup.Rejected rejection)
+{
+    // Only a rejected candidate preflight is a controlled failure. Other Host failures still propagate.
+    Console.Error.WriteLine($"CatalogStartup: {rejection.Message}");
+    Environment.ExitCode = 1;
+}
 
 #if DEBUG
 public partial class Program

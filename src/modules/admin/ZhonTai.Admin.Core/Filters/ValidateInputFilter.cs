@@ -35,7 +35,7 @@ public class ValidateInputFilter : IAsyncActionFilter
                     sb.Append(string.Join(";", m.Value.Errors.Select(n => n.ErrorMessage)));
                     return sb.ToString();
                 }));
-                logger.LogError(errors);
+                logger.LogWarning("Request validation failed {TraceId}", P0RequestContextMiddleware.GetTraceId(context.HttpContext));
                 context.Result = new JsonResult(new ResultOutput<string>
                 {
                     Code = P0ErrorCodes.Validation,

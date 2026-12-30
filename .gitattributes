@@ -1,10 +1,12 @@
 ###############################################################################
 # Set default behavior to automatically normalize line endings.
 ###############################################################################
-* text=auto
+* text=auto eol=lf
+/deploy/dev/*.sh text eol=lf
 
 # Migration manifests hash exact SQL bytes. Preserve approved artifacts on checkout
 # and commit, including existing mixed line endings; never normalize these files.
+/database/code-trace/*.sql -text
 /database/mysql/**/*.sql -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 
 ###############################################################################
@@ -65,3 +67,102 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# Preserve the reviewed mixed / CRLF files without conversion.
+/database/code-trace/candidate.json -text
+/database/i01-a03.json -text
+/database/i01-a04.json -text
+/database/i01-a05.json -text
+/database/i01-a06.json -text
+/database/mysql/a04-main.json -text
+/database/mysql/a05-local/main.json -text
+/database/mysql/m02-local/main.json -text
+/src/modules/admin/ZhonTai.Admin.Host/TrialModules.cs -text
+/src/modules/admin/ZhonTai.Admin.Tests/CampaignDesign/PreviewRiskTests.cs -text
+/src/modules/admin/ZhonTai.Admin.Tests/Stocktake/A05.contract.json -text
+/src/modules/admin/ZhonTai.Admin.Tests/Stocktake/CorrectionTests.cs -text
+/src/modules/admin/ZhonTai.Admin.Tests/Stocktake/HostRegistrationTests.cs -text
+/src/modules/admin/ZhonTai.Admin.Tests/Stocktake/StockContractTests.cs -text
+/src/modules/admin/ZhonTai.Admin.Tests/Stocktake/StockRulesTests.cs -text
+/src/modules/admin/ZhonTai.Admin.Tests/UnitReviewEngineTests.cs -text
+/src/modules/company/HWJY.Data.Contracts/UnitReview.cs -text
+/src/modules/company/HWJY.Data/UnitReview/Engine/SyntheticUnitPublication.cs -text
+/src/modules/company/HWJY.Data/UnitReview/Engine/UnitEngine.cs -text
+/src/modules/company/HWJY.Data/UnitReview/Engine/UnitFacts.cs -text
+/src/modules/company/HWJY.Data/UnitReview/ReviewFlow.cs -text
+/src/modules/company/HWJY.Data/UnitReview/ReviewStore.cs -text
+/src/modules/company/HWJY.Data/UnitReview/UnitReviewService.cs -text
+/src/modules/company/HWJY.Marketing.Contracts/Identity.cs -text
+/src/modules/company/HWJY.Marketing.Contracts/Trace.cs -text
+/src/modules/company/HWJY.Marketing.Tests/ContractTests.cs -text
+/src/modules/company/HWJY.Marketing.Tests/HWJY.Marketing.Tests.csproj -text
+/src/modules/company/HWJY.Marketing.Tests/IdentityTests.cs -text
+/src/modules/company/HWJY.Marketing/CampaignDesign/CampaignOpenApi.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/Actor.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/Authorization.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/Cases/CaseStore.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/CodeTraceService.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/Identity/PackingGraph.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/Identity/PublishedCodes.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/Identity/SamplePublication.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/Identity/SampleTraceSource.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/TraceLab.cs -text
+/src/modules/company/HWJY.Marketing/CodeTrace/TraceOperations.cs -text
+/src/modules/company/HWJY.Marketing/Stocktake/Access.cs -text
+/src/modules/company/HWJY.Marketing/Stocktake/Contracts.cs -text
+/src/modules/company/HWJY.Marketing/Stocktake/Domain/StockRules.cs -text
+/src/modules/company/HWJY.Marketing/Stocktake/Sheet.cs -text
+/src/modules/company/HWJY.Marketing/Stocktake/StocktakeService.cs -text
+/src/modules/company/HWJY.Marketing/Stocktake/Store.cs -text
+/tools/CodeTrace/Audit.ps1 -text
+/tools/CodeTrace/CodeTrace.csproj -text
+/tools/CodeTrace/Full.ps1 -text
+/tools/CodeTrace/Program.cs -text
+/tools/CodeTrace/Verify.ps1 -text
+/tools/CodeTrace/browser.cjs -text
+/tools/CodeTrace/net.yaml -text
+/tools/a01-install-r1/Manage.ps1 -text
+/tools/a01-install-r1/Replay.ps1 -text
+/tools/a01-install-r1/StopTrace.ps1 -text
+/tools/a01-install-r1/accept5.ps1 -text
+/tools/a01-install-r1/accept6.ps1 -text
+/tools/a01-install-r1/inputs.py -text
+/tools/a01-install-r1/joint.ps1 -text
+/tools/a01-install-r1/local34.ps1 -text
+/tools/a01-install-r1/local5.ps1 -text
+/tools/a01-install-r1/local6.ps1 -text
+/tools/a01-install-r1/matrix.py -text
+/tools/a01-install-r1/recover5.ps1 -text
+/tools/a01-install-r1/trial34.ps1 -text
+/tools/a04-delivery/restore.cjs -text
+/tools/a04-lab/Full.ps1 -text
+/tools/a04-lab/Lab.ps1 -text
+/tools/a04-lab/Test.ps1 -text
+/tools/a04-lab/Web.ps1 -text
+/tools/a04-lab/accept.cjs -text
+/tools/a04-lab/reconcile.cjs -text
+/tools/a05browser/Run.ps1 -text
+/tools/a05browser/stocktake.mjs -text
+/tools/a05lab/A05Lab.csproj -text
+/tools/a05lab/Client.ps1 -text
+/tools/a05lab/Common.ps1 -text
+/tools/a05lab/Lab.ps1 -text
+/tools/a05lab/Program.cs -text
+/tools/a05lab/Serve.ps1 -text
+/tools/a05lab/nlog.xml -text
+/tools/a05verify/Accept.ps1 -text
+/tools/a05verify/Audit.ps1 -text
+/tools/a05verify/Recover.ps1 -text
+/tools/a05verify/Restart.ps1 -text
+/tools/a05verify/Revocation.ps1 -text
+/tools/a05verify/Timeout.ps1 -text
+/tools/a05verify/joint.mjs -text
+/tools/int/Verify.ps1 -text
+/tools/m02lab/Realtime.ps1 -text
+/ui/zhontai.ui.admin.vue3/gen/codeTrace.mjs -text
+/ui/zhontai.ui.admin.vue3/src/api/marketing/campaign.type-test.ts -text
+/ui/zhontai.ui.admin.vue3/src/api/stocktake/stocktake.type-test.ts -text
+/ui/zhontai.ui.admin.vue3/src/api/trials.type-test.ts -text
+/ui/zhontai.ui.admin.vue3/src/views/marketing/stocktake/TaskDetail.vue -text
+/ui/zhontai.ui.admin.vue3/src/views/marketing/stocktake/model.ts -text
+/ui/zhontai.ui.admin.vue3/tests/auth-session.test.mjs -text

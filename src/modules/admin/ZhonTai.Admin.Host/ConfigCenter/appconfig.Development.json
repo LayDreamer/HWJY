@@ -1,5 +1,6 @@
 {
   "AppConfig": {
+    "assemblyNames": [ "ZhonTai.Admin", "Hwjy.G0" ],
     //跨域地址
     "corUrls": [],
     "IdentityServer": {

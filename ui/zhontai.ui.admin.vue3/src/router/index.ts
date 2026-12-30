@@ -10,7 +10,7 @@ import { useThemeConfig } from '/@/stores/themeConfig'
 import { Session } from '/@/utils/storage'
 import { staticRoutes, notFoundAndNoPower } from '/@/router/route'
 import { initFrontEndControlRoutes } from '/@/router/frontEnd'
-import { initBackEndControlRoutes } from '/@/router/backEnd'
+import { initBackEndControlRoutes, menusForCurrentLogin } from '/@/router/backEnd'
 import { useUserInfo } from '/@/stores/userInfo'
 import { ElMessage } from 'element-plus'
 
@@ -115,10 +115,14 @@ router.beforeEach(async (to, from, next) => {
       storesRoute.setRouteTo({ to: { path: to.path, params: JSON.stringify(to.query ? to.query : to.params) } })
       const storesRoutesList = useRoutesList(pinia)
       const { routesList } = storeToRefs(storesRoutesList)
-      if (routesList.value.length === 0) {
+      if (routesList.value.length === 0 || (isRequestRoutes && !menusForCurrentLogin())) {
         if (isRequestRoutes) {
           // 后端控制路由：路由数据初始化，防止刷新时丢失
           const isNoPower = await initBackEndControlRoutes()
+          if (isNoPower === null) {
+            NProgress.done()
+            return next(false)
+          }
           if (isNoPower) {
             ElMessage.warning('抱歉，您没有分配权限，请联系管理员')
             storesUseUserInfo.removeTokenInfo()

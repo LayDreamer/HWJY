@@ -1,0 +1,353 @@
+{
+  "enabled": false,
+  "approval": "",
+  "organization": 0,
+  "main": "main",
+  "ods": "ods",
+  "log": "log",
+  "apiPort": 18602,
+  "targetPrefix": "ND-",
+  "sources": [
+    {
+      "alias": "nd_master",
+      "group": "master",
+      "instance": "nd-master",
+      "family": "nd",
+      "company": 0,
+      "database": "source",
+      "version": 1,
+      "objects": {
+        "Company": 1401,
+        "Product": 1402,
+        "Distributer": 1403,
+        "Catgory": 1404,
+        "DCatgory": 1405
+      },
+      "roster": {}
+    },
+    {
+      "alias": "nd_pack",
+      "group": "pack",
+      "instance": "nd-pack",
+      "family": "nd",
+      "company": 0,
+      "database": "source",
+      "version": 1,
+      "objects": {
+        "ApplyCode": 1406,
+        "ApplyCodeCfgRule": 1407,
+        "GenCodeResult": 1408,
+        "PTask": 1409,
+        "CodeRelation": 1410,
+        "Line": 1411
+      },
+      "roster": {}
+    },
+    {
+      "alias": "nd_flow",
+      "group": "flow",
+      "instance": "nd-flow",
+      "family": "nd",
+      "company": 0,
+      "database": "source",
+      "version": 1,
+      "objects": {
+        "Sheet": 1412,
+        "SheetItem": 1413,
+        "SheetDetail": 1414,
+        "Stock": 1415,
+        "StockItem": 1416,
+        "StockDetail": 1417,
+        "User": 1440
+      },
+      "roster": {
+        "User": []
+      }
+    },
+    {
+      "alias": "nd_campaign",
+      "group": "campaign",
+      "instance": "nd-campaign",
+      "family": "nd",
+      "company": 0,
+      "database": "source",
+      "version": 1,
+      "objects": {
+        "Sails": 1418,
+        "SailsDetail": 1419,
+        "SailsPolicy": 1420,
+        "Prize": 1421,
+        "RateDistPlan": 1422,
+        "SRule": 1423,
+        "SRuleDetail": 1424
+      },
+      "roster": {}
+    },
+    {
+      "alias": "nd_events",
+      "group": "events",
+      "instance": "nd-events",
+      "family": "nd",
+      "company": 0,
+      "database": "source",
+      "version": 1,
+      "objects": {
+        "SailsScanLog": 1425,
+        "SailsCodeQuery": 1426,
+        "Winner": 1427,
+        "FailCodeRecords": 1428,
+        "wx_mch_pay_log": 1429
+      },
+      "roster": {
+        "wx_mch_pay_log": []
+      }
+    },
+    {
+      "alias": "nd_redeem",
+      "group": "redeem",
+      "instance": "nd-redeem",
+      "family": "nd",
+      "company": 0,
+      "database": "source",
+      "version": 1,
+      "objects": {
+        "t_activity_user": 1430,
+        "t_activity_channel": 1431,
+        "t_activity_region": 1432,
+        "t_activity_writeoff_channel": 1433,
+        "t_activity_exchange_record": 1434,
+        "t_activity_order": 1435,
+        "t_activity_order_item": 1436,
+        "Point": 1437,
+        "WriteOffDetail": 1438,
+        "WriteOffItem": 1439
+      },
+      "roster": {
+        "t_activity_user": [],
+        "t_activity_channel": [],
+        "t_activity_region": [],
+        "t_activity_writeoff_channel": [],
+        "t_activity_exchange_record": [],
+        "t_activity_order": [],
+        "t_activity_order_item": []
+      }
+    }
+  ],
+  "connections": [
+    {
+      "database": "main",
+      "role": "g1_query",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_QUERY",
+      "trustRef": "HWJY_CA_MAIN"
+    },
+    {
+      "database": "main",
+      "role": "g1_govern",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_GOVERN",
+      "trustRef": "HWJY_CA_MAIN"
+    },
+    {
+      "database": "main",
+      "role": "g1_app",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_APP",
+      "trustRef": "HWJY_CA_MAIN"
+    },
+    {
+      "database": "ods",
+      "role": "g1_center",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_CENTER",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "ods",
+      "role": "g1_work",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_WORK",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "ods",
+      "role": "g1_ods_query",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ODS_QUERY",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "ods",
+      "role": "g1_nd_master_agent",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_MASTER_AGENT",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "ods",
+      "role": "g1_nd_pack_agent",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_PACK_AGENT",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "ods",
+      "role": "g1_nd_flow_agent",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_FLOW_AGENT",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "ods",
+      "role": "g1_nd_campaign_agent",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_CAMPAIGN_AGENT",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "ods",
+      "role": "g1_nd_events_agent",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_EVENTS_AGENT",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "ods",
+      "role": "g1_nd_redeem_agent",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_REDEEM_AGENT",
+      "trustRef": "HWJY_CA_ODS"
+    },
+    {
+      "database": "log",
+      "role": "g1_log",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_LOG",
+      "trustRef": "HWJY_CA_LOG"
+    },
+    {
+      "database": "source",
+      "role": "g1_nd_master_read",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_MASTER_READ",
+      "trustRef": "HWJY_CA_SOURCE"
+    },
+    {
+      "database": "source",
+      "role": "g1_nd_pack_read",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_PACK_READ",
+      "trustRef": "HWJY_CA_SOURCE"
+    },
+    {
+      "database": "source",
+      "role": "g1_nd_flow_read",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_FLOW_READ",
+      "trustRef": "HWJY_CA_SOURCE"
+    },
+    {
+      "database": "source",
+      "role": "g1_nd_campaign_read",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_CAMPAIGN_READ",
+      "trustRef": "HWJY_CA_SOURCE"
+    },
+    {
+      "database": "source",
+      "role": "g1_nd_events_read",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_EVENTS_READ",
+      "trustRef": "HWJY_CA_SOURCE"
+    },
+    {
+      "database": "source",
+      "role": "g1_nd_redeem_read",
+      "host": "",
+      "port": 3306,
+      "serverId": "00000000-0000-0000-0000-000000000000",
+      "user": "",
+      "accountHost": "",
+      "secretRef": "HWJY_SECRET_ND_REDEEM_READ",
+      "trustRef": "HWJY_CA_SOURCE"
+    }
+  ],
+  "budget": {
+    "graph": 2048,
+    "export": 20000,
+    "materialized": 10000,
+    "spoolBytes": 268435456
+  }
+}

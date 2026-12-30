@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HWJY.Marketing.Tests" />
+    <ProjectReference Include="../HWJY.Marketing.Contracts/HWJY.Marketing.Contracts.csproj" />
+    <ProjectReference Include="../HWJY.Data.Contracts/HWJY.Data.Contracts.csproj" />
+    <ProjectReference Include="../../admin/ZhonTai.Admin.Core/ZhonTai.Admin.Core.csproj" />
+    <ProjectReference Include="../../admin/ZhonTai.Admin.Contracts/ZhonTai.Admin.Contracts.csproj" />
+    <PackageReference Include="FreeSql.Provider.MySqlConnector" Version="3.5.310" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
+    <EmbeddedResource Include="CampaignDesign/Rules/A03-A04.samples.json" LogicalName="CampaignDesign.A03-A04.samples.json" />
+    <EmbeddedResource Include="CampaignDesign/Rules/A03.archive.json" LogicalName="CampaignDesign.A03.archive.json" />
+  </ItemGroup>
+</Project>

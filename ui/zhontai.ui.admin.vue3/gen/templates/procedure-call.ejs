@@ -12,11 +12,14 @@ const pathParamsNames = _.map(pathParams, "name");
 
 const isFetchTemplate = config.httpClientType === HTTP_CLIENT.FETCH;
 
+// Preserve a required Idempotency-Key in the Axios options. Header parameters
+// are otherwise omitted by this template, even when the OpenAPI spec requires them.
+const idempotent = route.raw.parameters?.some(p => p.in === "header" && p.name === "Idempotency-Key" && p.required);
 const requestConfigParam = {
     name: specificArgNameResolver.resolve(RESERVED_REQ_PARAMS_ARG_NAMES),
-    optional: true,
-    type: "RequestParams",
-    defaultValue: "{}",
+    optional: !idempotent,
+    type: idempotent ? 'RequestParams & { headers: { "Idempotency-Key": string } }' : "RequestParams",
+    defaultValue: idempotent ? undefined : "{}",
 }
 
 const argToTmpl = ({ name, optional, type, defaultValue }) => `${name}${!defaultValue && optional ? '?' : ''}: ${type}${defaultValue ? ` = ${defaultValue}` : ''}`;
@@ -34,8 +37,7 @@ const rawWrapperArgs = config.extractRequestParams ?
     ]) :
     _.compact([
         ...pathParams,
-        query,
-        payload,
+        ...(idempotent ? [payload, query] : [query, payload]),
         requestConfigParam,
     ])
 

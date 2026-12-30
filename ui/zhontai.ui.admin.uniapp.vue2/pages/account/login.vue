@@ -161,8 +161,8 @@
 				codeTips: '',
 				hasImgCode: false, //有图形验证码
 				account:{
-					mobile: 'admin',
-					password: '123asd',
+					mobile: '',
+					password: '',
 					smsCode:'',
 					imgCode:'',
 					// isAgree: [],

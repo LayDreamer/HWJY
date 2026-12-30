@@ -40,6 +40,7 @@ function fixture(clientSource) {
     clear: () => { state.clearCalls++; state.tokenInfo = undefined },
   }
   const dependencies = {
+    '/@/utils/loginScope': { loginScope: () => state.tokenInfo?.loginBatch ?? '' },
     axios,
     'element-plus': {
       ElMessage: { error() {}, success() {} },

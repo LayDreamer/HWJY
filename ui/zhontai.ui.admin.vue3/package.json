@@ -13,7 +13,7 @@
     "format": "npx prettier --write .",
     "install:pkg": "pnpm install",
     "gen:api": "node ./gen/gen-api",
-    "lint": "eslint src",
+    "lint": "eslint src --max-warnings 0",
     "typecheck": "vue-tsc --noEmit --pretty false",
     "test": "node --test tests/*.test.mjs"
   },

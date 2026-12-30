@@ -2,6 +2,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using ZhonTai.Admin.Core.Attributes;
+using ZhonTai.Admin.Core.Configs;
+using ZhonTai.Admin.Core.Handlers;
 using ZhonTai.Admin.Core.Auth;
 
 namespace ZhonTai.Admin.Core.Middlewares;
@@ -32,6 +36,16 @@ public sealed class P0RequestContextMiddleware
         {
             await _next(context);
             stopwatch.Stop();
+            // Authorization may complete before MVC action filters run.
+            var descriptor = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+            if (context.Response.StatusCode is 401 or 403 or 500 && descriptor != null &&
+                !context.Items.ContainsKey(LogHandler.Recorded) &&
+                !descriptor.EndpointMetadata.OfType<NoOperationLogAttribute>().Any() &&
+                context.RequestServices.GetService<AppConfig>()?.Log.Operation == true)
+            {
+                var log = context.RequestServices.GetRequiredService<ILogHandler>();
+                await log.LogRejectedAsync(context, descriptor.AttributeRouteInfo?.Template, stopwatch.ElapsedMilliseconds);
+            }
             _logger.LogInformation("Request completed with {ElapsedMs}ms and {StatusCode}.", stopwatch.ElapsedMilliseconds, context.Response.StatusCode);
         }
     }

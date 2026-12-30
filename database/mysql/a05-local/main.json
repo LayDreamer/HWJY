@@ -1,0 +1,15 @@
+{
+  "migrations": [
+    {
+      "version": "20261229.508",
+      "name": "A05 Stocktake lab",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "stocktake.sql",
+      "checksum": "8a4d0f7a293c41715b1e40ee8205bf9cb8ad1a828abd880e324e8cead11cdb59",
+      "rollbackPath": "stocktake.down.sql",
+      "rollbackChecksum": "0f973a3940da91c8173bdcd8ba01cbb426517c0aa686b3599ed9bf58c2eb01bd",
+      "dependsOn": []
+    }
+  ]
+}

@@ -53,17 +53,15 @@ public class ExceptionMiddleware
     private Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         context.Response.ContentType = "application/json";
-        var databaseException = FindMySqlException(exception);
-        var isUniqueConstraint = databaseException?.Number == 1062;
-        context.Response.StatusCode = isUniqueConstraint
-            ? (int)HttpStatusCode.Conflict
-            : (int)HttpStatusCode.InternalServerError;
-
-        var userAgent = context.Request.Headers.UserAgent.FirstOrDefault();
-        _logger.LogError(exception,
-        "Error while processing request. TraceId: {TraceId} UserAgent: {UserAgent}",
-        P0RequestContextMiddleware.GetTraceId(context),
-        userAgent);
+        context.Response.StatusCode = ErrorStatus(exception);
+        var isUniqueConstraint = context.Response.StatusCode == 409;
+        // Preserve failure class and correlation without serializing messages, inner errors, SQL or headers.
+        var trace = P0RequestContextMiddleware.GetTraceId(context);
+        Exception safeError = exception is InvalidOperationException && !isUniqueConstraint
+            ? new InvalidOperationException(P0ErrorCodes.Unexpected)
+            : new Exception(isUniqueConstraint ? P0ErrorCodes.Conflict : P0ErrorCodes.Unexpected);
+        _logger.LogError(safeError,
+            "Request failed {FailureType} {TraceId} {StatusCode}", exception.GetType().Name, trace, context.Response.StatusCode);
 
         return context.Response.WriteAsync(JsonHelper.Serialize(new ResultOutput<string>
         {
@@ -71,6 +69,9 @@ public class ExceptionMiddleware
             TraceId = P0RequestContextMiddleware.GetTraceId(context)
         }.NotOk(isUniqueConstraint ? "The requested resource conflicts with existing data." : "An unexpected server error occurred.")));
     }
+
+    internal static int ErrorStatus(Exception exception) =>
+        FindMySqlException(exception)?.Number == 1062 ? (int)HttpStatusCode.Conflict : (int)HttpStatusCode.InternalServerError;
 
     private static MySqlException? FindMySqlException(Exception exception)
     {

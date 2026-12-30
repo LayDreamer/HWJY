@@ -12,6 +12,7 @@
 
 import axios, { AxiosInstance, AxiosRequestConfig, HeadersDefaults, RawAxiosRequestHeaders, ResponseType } from 'axios'
 import { ElLoading, ElMessage, LoadingOptions } from 'element-plus'
+import { loginScope } from '/@/utils/loginScope'
 import { t, lang } from '/@/i18n'
 
 export type QueryParamsType = Record<string | number, any>
@@ -73,7 +74,7 @@ const loadingInstance: LoadingInstance = {
 }
 
 const apiWhiteList = ['/api/admin/auth/refresh', '/api/admin/auth/logout']
-let tokenRefresh: { token: string; promise: Promise<string> } | undefined
+let tokenRefresh: { scope: string; token: string; promise: Promise<string> } | undefined
 
 export class HttpClient<SecurityDataType = unknown> {
   public instance: AxiosInstance
@@ -263,6 +264,13 @@ export class HttpClient<SecurityDataType = unknown> {
     returnResponse = false,
     ...params
   }: FullRequestParams): Promise<T> => {
+    // Capture before any dynamic import, security worker or refresh can yield.
+    const owner = loginScope()
+    let sentToken: string | undefined
+    let opened = false
+    const ensureCurrent = () => {
+      if (login && owner !== loginScope()) throw new Error(t('登录状态已变化，请重新发起请求'))
+    }
     const secureParams =
       ((typeof secure === 'boolean' ? secure : this.secure) && this.securityWorker && (await this.securityWorker(this.securityData))) || {}
     const requestParams = this.mergeRequestParams(params, secureParams)
@@ -282,11 +290,13 @@ export class HttpClient<SecurityDataType = unknown> {
     // 请求拦截
     const requestInterceptor = this.instance.interceptors.request.use(
       (config) => {
+        ensureCurrent()
         config.headers['accept-language'] = lang.value
         this.removePending(config)
         cancelRepeatRequest && this.addPending(config)
 
         if (loading) {
+          opened = true
           loadingInstance.count++
           if (loadingInstance.count === 1) {
             loadingInstance.target = ElLoading.service(loadingOptions)
@@ -308,24 +318,26 @@ export class HttpClient<SecurityDataType = unknown> {
           if (expiresAt - now < threshold) {
             const accessToken = tokenInfo.accessToken
             // 同一登录会话共享刷新结果，失败也必须结束所有等待请求。
-            if (!tokenRefresh || tokenRefresh.token !== accessToken) {
+            if (!tokenRefresh || tokenRefresh.token !== accessToken || tokenRefresh.scope !== owner) {
               const refreshPromise: Promise<string> = Promise.resolve()
                 .then(async () => {
                   const { AuthApi } = await import('/@/api/admin/Auth')
+                  ensureCurrent()
                   return new AuthApi().refresh({ refreshToken: tokenInfo.refreshToken! }, { login: false, showErrorMessage: false })
                 })
                 .then((res) => {
                   if (!res?.success || !res.data?.accessToken) {
                     throw new Error(t('登录已失效，请重新登录'))
                   }
+                  ensureCurrent()
                   if (storesUseUserInfo.getTokenInfo()?.accessToken !== accessToken) {
                     throw new Error(t('登录状态已变化，请重新发起请求'))
                   }
-                  storesUseUserInfo.setTokenInfo(res.data)
+                  storesUseUserInfo.setTokenInfo(res.data, accessToken)
                   return res.data.accessToken
                 })
                 .catch((error) => {
-                  if (storesUseUserInfo.getTokenInfo()?.accessToken === accessToken) {
+                  if (owner === loginScope() && storesUseUserInfo.getTokenInfo()?.accessToken === accessToken) {
                     storesUseUserInfo.clear()
                     throw error
                   }
@@ -334,11 +346,13 @@ export class HttpClient<SecurityDataType = unknown> {
                 .finally(() => {
                   if (tokenRefresh?.promise === refreshPromise) tokenRefresh = undefined
                 })
-              tokenRefresh = { token: accessToken, promise: refreshPromise }
+              tokenRefresh = { scope: owner, token: accessToken, promise: refreshPromise }
             }
 
             return tokenRefresh.promise
               .then((token) => {
+                ensureCurrent()
+                sentToken = token
                 config.headers!['Authorization'] = `Bearer ${token}`
                 return config
               })
@@ -350,7 +364,9 @@ export class HttpClient<SecurityDataType = unknown> {
         }
 
         if (login && !isApiWhite) {
-          const accessToken = storesUseUserInfo.getToken()
+          const accessToken = tokenInfo?.accessToken
+          ensureCurrent()
+          sentToken = accessToken
           config.headers!['Authorization'] = `Bearer ${accessToken}`
         }
 
@@ -364,7 +380,8 @@ export class HttpClient<SecurityDataType = unknown> {
     const responseInterceptor = this.instance.interceptors.response.use(
       (res) => {
         cancelRepeatRequest && res.config && this.removePending(res.config)
-        loading && this.closeLoading(loading)
+        opened && this.closeLoading(true)
+        ensureCurrent()
 
         if (res.config?.responseType == 'blob') {
           return res
@@ -385,9 +402,10 @@ export class HttpClient<SecurityDataType = unknown> {
       },
       (error) => {
         cancelRepeatRequest && error.config && this.removePending(error.config)
-        loading && this.closeLoading(loading)
+        opened && this.closeLoading(true)
+        ensureCurrent()
 
-        if (login && error?.response?.status === 401) {
+        if (login && sentToken && sentToken === useUserInfo().getTokenInfo()?.accessToken && error?.response?.status === 401) {
           const storesUseUserInfo = useUserInfo()
           storesUseUserInfo.clear()
         }
@@ -401,22 +419,25 @@ export class HttpClient<SecurityDataType = unknown> {
       }
     )
 
-    return this.instance
-      .request({
-        ...requestParams,
-        headers: {
-          ...(requestParams.headers || {}),
-          ...(type && type !== ContentType.FormData ? { 'Content-Type': type } : {}),
-        } as RawAxiosRequestHeaders,
-        params: query,
-        responseType: responseFormat,
-        data: body,
-        url: path,
-      })
-      .then((response) => (returnResponse ? response : response.data))
-      .finally(() => {
-        this.instance.interceptors.request.eject(requestInterceptor)
-        this.instance.interceptors.response.eject(responseInterceptor)
-      })
+    // Axios captures the interceptor chain synchronously. Do not leave it on the
+    // shared instance during I/O where a second request could inherit it.
+    try {
+      return this.instance
+        .request({
+          ...requestParams,
+          headers: {
+            ...(requestParams.headers || {}),
+            ...(type && type !== ContentType.FormData ? { 'Content-Type': type } : {}),
+          } as RawAxiosRequestHeaders,
+          params: query,
+          responseType: responseFormat,
+          data: body,
+          url: path,
+        })
+        .then((response) => (returnResponse ? response : response.data))
+    } finally {
+      this.instance.interceptors.request.eject(requestInterceptor)
+      this.instance.interceptors.response.eject(responseInterceptor)
+    }
   }
 }

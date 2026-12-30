@@ -19,8 +19,12 @@ const alias: Record<string, string> = {
 
 const viteConfig = defineConfig(({ mode, command }: ConfigEnv) => {
   const env = loadEnv(mode)
+  // Run isolated Demo and Lab servers concurrently without sharing Vite locks or rewriting type declarations.
+  const stack = process.env.HWJY_G1_LOCAL
+  const localCollection = command === 'serve' && mode === 'development' && (stack === 'demo' || stack === 'lab')
 
   return {
+    ...(localCollection && { cacheDir: `node_modules/.vite-g1-${stack}` }),
     plugins: [
       vue(),
       runtimeConfigPlugin(env.VITE_API_URL),
@@ -34,7 +38,7 @@ const viteConfig = defineConfig(({ mode, command }: ConfigEnv) => {
       AutoImport({
         imports: ['vue', 'vue-router', 'pinia', 'vue-i18n'],
         vueTemplate: true,
-        dts: './src/auto-imports.d.ts',
+        dts: localCollection ? false : './src/auto-imports.d.ts',
         exclude: ['**/node_modules/**', '**/dist/**', '**/src/auto-imports.d.ts'],
       }),
       {
@@ -53,7 +57,7 @@ const viteConfig = defineConfig(({ mode, command }: ConfigEnv) => {
       host: '0.0.0.0',
       port: env.VITE_PORT,
       open: env.VITE_OPEN,
-      proxy: {
+      proxy: localCollection ? undefined : {
         '/gitee': {
           target: 'https://gitee.com',
           ws: true,

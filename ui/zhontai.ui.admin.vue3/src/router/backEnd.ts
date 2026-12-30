@@ -10,6 +10,7 @@ import { useTagsViewRoutes } from '/@/stores/tagsViewRoutes'
 // import { useMenuApi } from '/@/api/menu/index'
 import { AuthApi } from '/@/api/admin/Auth'
 import { listToTree } from '/@/utils/tree'
+import { loginScope } from '/@/utils/loginScope'
 
 // 后端控制路由
 
@@ -24,6 +25,10 @@ import { listToTree } from '/@/utils/tree'
 const layouModules: any = import.meta.glob('../layout/routerView/*.{vue,tsx}')
 const viewsModules: any = import.meta.glob('../views/**/*.{vue,tsx}')
 const dynamicViewsModules: Record<string, Function> = Object.assign({}, { ...layouModules }, { ...viewsModules })
+let menuOwner = ''
+export function menusForCurrentLogin() {
+  return !!menuOwner && menuOwner === loginScope()
+}
 
 /**
  * 后端控制路由：初始化方法，防止刷新时路由丢失
@@ -38,15 +43,19 @@ export async function initBackEndControlRoutes() {
   if (window.nextLoading === undefined) NextLoading.start()
   // 无 token 停止执行下一步
   if (!useUserInfo().getToken()) return false
+  const owner = loginScope()
   // 触发初始化用户信息 pinia
   await useUserInfo().setUserInfos()
+  if (!owner || owner !== loginScope()) return null
   // 获取路由菜单数据
   const menus = await getBackEndControlRoutes()
+  // A late 401 from the previous login must never be interpreted as "new user has no menu".
+  if (owner !== loginScope()) return null
   if (!(menus?.length > 0)) return Promise.resolve(true)
   // 存储接口原始路由（未处理component），根据需求选择使用
   useRequestOldRoutes().setRequestOldRoutes(JSON.parse(JSON.stringify(menus)))
   // 处理路由（component），替换 dynamicRoutes（/@/router/route）第一个顶级 children 的路由
-  const routes = await backEndComponent(menus)
+  const routes = backEndComponent(menus)
 
   dynamicRoutes[0].children = [...routes, ...commonRoutes]
   // 根布局不包含页面，登录后的默认入口必须指向已授权页面。
@@ -54,9 +63,10 @@ export async function initBackEndControlRoutes() {
   dynamicRoutes[0].redirect = workbench?.path || commonRoutes[0].path
 
   // 添加动态路由
-  await setAddRoute()
+  setAddRoute()
   // 设置路由到 pinia routesList 中（已处理成多级嵌套路由）及缓存多级嵌套数组处理后的一维数组
   setFilterMenuAndCacheTagsViewRoutes()
+  menuOwner = owner
 }
 
 /**
@@ -98,8 +108,8 @@ export function setFilterRouteEnd() {
  * @description 此处循环为 dynamicRoutes（/@/router/route）第一个顶级 children 的路由一维数组，非多级嵌套
  * @link 参考：https://next.router.vuejs.org/zh/api/#addroute
  */
-export async function setAddRoute() {
-  await setFilterRouteEnd().forEach((route: RouteRecordRaw) => {
+export function setAddRoute() {
+  setFilterRouteEnd().forEach((route: RouteRecordRaw) => {
     router.addRoute(route)
   })
 }

@@ -1,0 +1,4 @@
+<nlog xmlns="http://www.nlog-project.org/schemas/NLog.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <targets><target name="meta" xsi:type="Console" layout="${longdate} ${level} ${logger} ${exception:format=Type}"/></targets>
+  <rules><logger name="*" minlevel="Warn" writeTo="meta"/></rules>
+</nlog>

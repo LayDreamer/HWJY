@@ -24,7 +24,6 @@ public sealed class P0MigrationManifest
         var entries = Migrations
             .Where(x => string.Equals(x.Provider, "MySql", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(x.Direction, "Forward", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(x => x.Version, StringComparer.Ordinal)
             .ToList();
 
         if (entries.Count == 0)
@@ -33,6 +32,7 @@ public sealed class P0MigrationManifest
         }
 
         var versions = new HashSet<string>(StringComparer.Ordinal);
+        string previous = null;
         foreach (var entry in entries)
         {
             entry.Validate(root);
@@ -40,10 +40,12 @@ public sealed class P0MigrationManifest
             {
                 throw new InvalidOperationException($"P0 migration manifest contains duplicate version {entry.Version}.");
             }
-            if (entry.DependsOn.Any(dependency => !versions.Contains(dependency)))
+            if (string.CompareOrdinal(previous, entry.Version) >= 0 || entry.DependsOn == null ||
+                entry.DependsOn.Any(dependency => dependency == entry.Version || !versions.Contains(dependency)))
             {
                 throw new InvalidOperationException($"P0 migration {entry.Version} has a missing or out-of-order dependency.");
             }
+            previous = entry.Version;
         }
 
         return entries;
@@ -62,6 +64,8 @@ public sealed class P0MigrationManifestEntry
     public string RollbackChecksum { get; set; }
     public List<string> DependsOn { get; set; } = [];
 
+    internal string VerifiedSql { get; private set; }
+
     public void Validate(string root)
     {
         if (string.IsNullOrWhiteSpace(Version) || string.IsNullOrWhiteSpace(Path) || string.IsNullOrWhiteSpace(Checksum))
@@ -69,7 +73,11 @@ public sealed class P0MigrationManifestEntry
             throw new InvalidOperationException("A P0 migration entry is missing Version, Path, or Checksum.");
         }
 
-        ValidateFile(root, Path, Checksum, "migration");
+        VerifiedSql = ValidateFile(root, Path, Checksum, "migration");
+        // Apply and Recover both use Forward. Renaming the approved .301 down file does
+        // not make its verified bytes eligible for either operation.
+        if (string.Equals(Checksum, P0MigrationExecutor.CatalogDown, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("PUB-01 rollback bytes cannot be used as a forward migration.");
     }
 
     public void ValidateRollback(string root)
@@ -82,7 +90,7 @@ public sealed class P0MigrationManifestEntry
         ValidateFile(root, RollbackPath, RollbackChecksum, "rollback");
     }
 
-    private void ValidateFile(string root, string relativePath, string expectedChecksum, string artifactKind)
+    private string ValidateFile(string root, string relativePath, string expectedChecksum, string artifactKind)
     {
         var fullRoot = System.IO.Path.GetFullPath(root);
         var file = System.IO.Path.GetFullPath(System.IO.Path.Combine(fullRoot, relativePath));
@@ -91,11 +99,14 @@ public sealed class P0MigrationManifestEntry
             throw new InvalidOperationException($"P0 {artifactKind} file is unavailable: {relativePath}.");
         }
 
-        var checksum = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
+        var bytes = File.ReadAllBytes(file);
+        var checksum = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         if (!string.Equals(checksum, expectedChecksum, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"P0 {artifactKind} checksum mismatch for {Version}.");
         }
+        using var text = new StreamReader(new MemoryStream(bytes), new System.Text.UTF8Encoding(false, true));
+        return text.ReadToEnd();
     }
 }
 
@@ -106,6 +117,8 @@ public sealed class P0MigrationManifestEntry
 public sealed class P0MigrationExecutor
 {
     private const string LockName = "admincore:p0-schema-migration";
+    private const string CatalogVersion = "20261229.301";
+    internal const string CatalogDown = "2923fd343c387e59ed6b76055164413028eed7ba7bf504f50cd8e910b67d6dbc";
     private readonly string _connectionString;
     private readonly string _manifestRoot;
 
@@ -129,7 +142,7 @@ public sealed class P0MigrationExecutor
         using var connection = OpenConnection();
         if (!HistoryExists(connection))
         {
-            return new P0MigrationPlan(entries.Select(x => x.Version).ToArray(), [], entries[^1].Version, entries[^1].Checksum, false);
+            return new P0MigrationPlan(entries.Select(x => x.Version).ToArray(), entries.Select(x => x.Version).ToArray(), entries[^1].Version, entries[^1].Checksum, false);
         }
 
         var history = ReadHistory(connection);
@@ -168,7 +181,7 @@ public sealed class P0MigrationExecutor
             InsertRunning(connection, entry, appliedBy);
             try
             {
-                ExecuteSqlFile(connection, entry.Path);
+                ExecuteNonQuery(connection, entry.VerifiedSql);
                 MarkSucceeded(connection, entry.Version, appliedBy);
                 applied.Add(entry.Version);
             }
@@ -187,19 +200,101 @@ public sealed class P0MigrationExecutor
         var entry = LoadForward(manifestPath).SingleOrDefault(item => string.Equals(item.Version, version, StringComparison.Ordinal))
             ?? throw new InvalidOperationException($"P0 migration {version} is not an approved forward entry.");
         entry.ValidateRollback(_manifestRoot);
+        // A renamed copy of the deployment-only artifact is not a generic rollback either.
+        if (version == CatalogVersion || string.Equals(entry.RollbackChecksum, CatalogDown, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("PUB-01 rollback requires the stopped trial installer.");
 
         using var connection = OpenConnection();
         using var lease = AcquireLock(connection);
-        EnsureHistory(connection);
         var history = ReadHistory(connection);
+        if (history.ContainsKey(CatalogVersion))
+            throw new InvalidOperationException("PUB-01 trial history cannot be rolled back by the generic release tool.");
         ValidateHistory([entry], history);
         if (!history.TryGetValue(version, out var current) || !IsSucceeded(current))
         {
             throw new InvalidOperationException($"P0 migration {version} is not eligible for rollback.");
         }
 
-        ExecuteSqlFile(connection, entry.RollbackPath);
-        ExecuteNonQuery(connection, "update p0_schema_migration set Status = 'RolledBack', FinishedAt = utc_timestamp(), AppliedBy = @appliedBy, Error = null where Version = @version", ("@version", version), ("@appliedBy", appliedBy));
+        ExecuteRollback(connection, entry, appliedBy);
+    }
+
+    /// <summary>Live witness from the Windows trial installer. Never sufficient without the database checks.</summary>
+    public static bool IsCatalogRollbackWindowOpen(Guid serverUuid)
+    {
+        if (!OperatingSystem.IsWindows() ||
+            !EventWaitHandle.TryOpenExisting($@"Local\PUB01-rollback-{serverUuid}", out var window)) return false;
+        using (window) return window.WaitOne(0);
+    }
+
+    /// <summary>Only the local installer may roll back the catalog while the normal writer is locked.</summary>
+    public void RollbackStoppedCatalog(MySqlConnection session, Guid serverUuid, string appPassword)
+    {
+        var settings = new MySqlConnectionStringBuilder(_connectionString);
+        if (settings.Server != "127.0.0.1" || settings.Port != 33307 || settings.Database != "admincore_host" ||
+            settings.UserID != "hwjy_migrate" || session.DataSource != settings.Server ||
+            Convert.ToInt32(ExecuteScalar(session, """
+                select @@server_uuid = @uuid and @@port = @port and @@datadir = '/var/lib/mysql/'
+                   and @@lower_case_table_names = 1 and database() = 'admincore_host'
+                   and current_user() = 'hwjy_migrate@%' and is_used_lock('hwjy_init') = connection_id()
+                """, ("@uuid", serverUuid.ToString()), ("@port", settings.Port))) != 1)
+            throw new InvalidOperationException("PUB-01 rollback session identity mismatch.");
+
+        using var lease = AcquireLock(session);
+        // Pin the approved trial chains independently of caller-supplied manifest checksums.
+        var entries = ReadTrialManifest("pub01-main.json", "8DDA842C54C260D5CB22E3836EFE32F726298B59C4A855CBAB27B840B4F8A425");
+        var logs = ReadTrialManifest("dev-log.json", "28AEFC4A0D7D7F0947C1E9173590129C3D98C048C19FB402AB876612F65DFA7E");
+        CheckHistory(entries, ReadHistory(session));
+        CheckHistory(logs, ReadHistory(session, logDatabase: true));
+
+        // Prove MySQL itself refuses fresh application sessions. A missing grant, bad password
+        // or network failure is not evidence that writers have been stopped.
+        settings.UserID = "hwjy_app";
+        settings.Password = appPassword;
+        settings.Pooling = false;
+        try
+        {
+            using var writer = new MySqlConnection(settings.ConnectionString);
+            writer.Open();
+            throw new InvalidOperationException("PUB-01 writer account must be locked.");
+        }
+        catch (MySqlException exception) when (exception.Number == 3118) { }
+
+        if (Convert.ToInt32(ExecuteScalar(session, """
+            select exists(select 1 from pub_catalog_item) or exists(select 1 from pub_catalog_audit)
+              or exists(select 1 from base_role_permission
+                        where PermissionId=726122930100010 or PermissionId between 726122930100020 and 726122930100027)
+            """)) != 0)
+            throw new InvalidOperationException("PUB-01 requires empty catalog, receipts and role assignments.");
+        if (!IsCatalogRollbackWindowOpen(serverUuid))
+            throw new InvalidOperationException("PUB-01 rollback requires the active stopped trial installer.");
+        ExecuteRollback(session, entries[^1], "PUB-01");
+
+        IReadOnlyList<P0MigrationManifestEntry> ReadTrialManifest(string file, string expected)
+        {
+            var content = File.ReadAllText(Path.Combine(_manifestRoot, file)).Replace("\r\n", "\n");
+            if (Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(content))) != expected)
+                throw new InvalidOperationException("PUB-01 rollback manifest mismatch.");
+            return JsonSerializer.Deserialize<P0MigrationManifest>(content, JsonSerializerOptions.Web).Forward(_manifestRoot);
+        }
+
+        static void CheckHistory(IReadOnlyList<P0MigrationManifestEntry> entries, Dictionary<string, P0MigrationHistory> history)
+        {
+            ValidateHistory(entries, history);
+            if (history.Count != entries.Count || entries.Any(entry => !history.ContainsKey(entry.Version)))
+                throw new InvalidOperationException("PUB-01 rollback requires the exact applied migration history.");
+        }
+    }
+
+    private void ExecuteRollback(MySqlConnection connection, P0MigrationManifestEntry entry, string appliedBy)
+    {
+        entry.ValidateRollback(_manifestRoot);
+        // Execute precisely the bytes that were checked, including after waiting for a lock.
+        var sql = File.ReadAllBytes(Path.Combine(_manifestRoot, entry.RollbackPath));
+        if (!string.Equals(Convert.ToHexString(SHA256.HashData(sql)), entry.RollbackChecksum, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"P0 rollback checksum mismatch for {entry.Version}.");
+        using var reader = new StreamReader(new MemoryStream(sql));
+        ExecuteNonQuery(connection, reader.ReadToEnd());
+        ExecuteNonQuery(connection, "update p0_schema_migration set Status = 'RolledBack', FinishedAt = utc_timestamp(), AppliedBy = @appliedBy, Error = null where Version = @version", ("@version", entry.Version), ("@appliedBy", appliedBy));
     }
 
     /// <summary>Controlled recovery replays an approved forward artifact after a recorded rollback.</summary>
@@ -221,7 +316,7 @@ public sealed class P0MigrationExecutor
 
         try
         {
-            ExecuteSqlFile(connection, entry.Path);
+            ExecuteNonQuery(connection, entry.VerifiedSql);
             MarkSucceeded(connection, version, appliedBy);
         }
         catch (Exception exception)
@@ -252,9 +347,11 @@ public sealed class P0MigrationExecutor
     private static bool HistoryExists(MySqlConnection connection) => Convert.ToInt64(ExecuteScalar(connection, "select count(*) from information_schema.tables where table_schema = database() and table_name = 'p0_schema_migration'")) == 1;
     private static void EnsureHistory(MySqlConnection connection) => ExecuteNonQuery(connection, "create table if not exists p0_schema_migration (Id bigint not null auto_increment primary key, Version varchar(100) not null, Name varchar(200) not null, Checksum varchar(128) not null, Status varchar(20) not null, StartedAt datetime not null, FinishedAt datetime null, AppliedBy varchar(200) null, Error text null, unique key UX_p0_schema_migration_version (Version)) engine=InnoDB default charset=utf8mb4");
 
-    private static Dictionary<string, P0MigrationHistory> ReadHistory(MySqlConnection connection)
+    private static Dictionary<string, P0MigrationHistory> ReadHistory(MySqlConnection connection, bool logDatabase = false)
     {
-        using var command = new MySqlCommand("select Version, Checksum, Status from p0_schema_migration", connection);
+        using var command = new MySqlCommand(logDatabase
+            ? "select Version, Checksum, Status from admincore_host_log.p0_schema_migration"
+            : "select Version, Checksum, Status from p0_schema_migration", connection);
         using var reader = command.ExecuteReader();
         var result = new Dictionary<string, P0MigrationHistory>(StringComparer.Ordinal);
         while (reader.Read()) result.Add(reader.GetString(0), new P0MigrationHistory(reader.GetString(1), reader.GetString(2)));
@@ -286,7 +383,6 @@ public sealed class P0MigrationExecutor
     }
 
     private static bool IsSucceeded(P0MigrationHistory item) => string.Equals(item.Status, "Succeeded", StringComparison.OrdinalIgnoreCase);
-    private void ExecuteSqlFile(MySqlConnection connection, string relativePath) => ExecuteNonQuery(connection, File.ReadAllText(System.IO.Path.Combine(_manifestRoot, relativePath)));
     private static void InsertRunning(MySqlConnection connection, P0MigrationManifestEntry entry, string appliedBy) => ExecuteNonQuery(connection, "insert into p0_schema_migration (Version, Name, Checksum, Status, StartedAt, AppliedBy) values (@version, @name, @checksum, 'Running', utc_timestamp(), @appliedBy)", ("@version", entry.Version), ("@name", entry.Name), ("@checksum", entry.Checksum), ("@appliedBy", appliedBy));
     private static void MarkSucceeded(MySqlConnection connection, string version, string appliedBy) => ExecuteNonQuery(connection, "update p0_schema_migration set Status = 'Succeeded', FinishedAt = utc_timestamp(), AppliedBy = @appliedBy, Error = null where Version = @version", ("@version", version), ("@appliedBy", appliedBy));
     private static void MarkFailed(MySqlConnection connection, string version, string error) => ExecuteNonQuery(connection, "update p0_schema_migration set Status = 'Failed', FinishedAt = utc_timestamp(), Error = @error where Version = @version", ("@version", version), ("@error", error[..Math.Min(error.Length, 1900)]));

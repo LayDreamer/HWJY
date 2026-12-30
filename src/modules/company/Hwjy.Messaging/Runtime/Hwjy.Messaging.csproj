@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Contracts/Hwjy.Messaging.Contracts.csproj" />
+    <ProjectReference Include="../../../admin/ZhonTai.Admin.Core/ZhonTai.Admin.Core.csproj" />
+  </ItemGroup>
+</Project>

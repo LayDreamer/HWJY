@@ -456,3 +456,9 @@ secrets.*.json
 *.sqlite-shm
 *.sqlite-wal
 *.sqlite-journal
+
+# Local signing and runtime secrets
+*.snk
+*.pfx
+*.dpapi
+*.vault

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputPath Condition="'$(HWJY_G1_LAB_SLOT)'=='r1'">bin/R1/$(Configuration)/</OutputPath>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hwjy.G1.Proof" />
+    <ProjectReference Include="../../src/modules/company/HWJY.Data/HWJY.Data.csproj" />
+    <ProjectReference Include="../../src/modules/admin/ZhonTai.Admin/ZhonTai.Admin.csproj" />
+    <ProjectReference Include="../../src/collectors/HWJY.Collector.Nanda/HWJY.Collector.Nanda.csproj" />
+    <Compile Include="../Hwjy.Init/LocalSeed.cs" Link="LocalSeed.cs" />
+  </ItemGroup>
+</Project>

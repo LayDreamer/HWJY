@@ -1,0 +1,51 @@
+CREATE TABLE pub_outbox (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event_id VARCHAR(96) NOT NULL,
+  consumer_key VARCHAR(80) NOT NULL,
+  event_type VARCHAR(100) NOT NULL,
+  schema_version INT NOT NULL,
+  aggregate_key VARCHAR(128) NOT NULL,
+  business_id VARCHAR(128) NOT NULL,
+  payload MEDIUMTEXT NOT NULL,
+  digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  trace_id VARCHAR(96) NOT NULL,
+  event_anchor VARCHAR(96) NULL,
+  status ENUM('Pending','Processing','Succeeded','Retry','NeedsReview') NOT NULL DEFAULT 'Pending',
+  attempt_count INT NOT NULL DEFAULT 0,
+  next_attempt_at DATETIME(6) NOT NULL,
+  lease_owner VARCHAR(64),
+  lease_until DATETIME(6),
+  fencing_token BIGINT NOT NULL DEFAULT 0,
+  due_at DATETIME(6) GENERATED ALWAYS AS
+    (CASE WHEN status='Processing' THEN lease_until
+          WHEN status IN ('Pending','Retry') THEN next_attempt_at END) STORED,
+  request_id VARCHAR(64),
+  external_state ENUM('Submitting','Awaiting','Confirmed','Rejected'),
+  created_at DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  completed_at DATETIME(6),
+  last_error_code VARCHAR(48),
+  last_error_message VARCHAR(120),
+  UNIQUE KEY ux_delivery(event_id, consumer_key),
+  UNIQUE KEY ux_event_anchor(event_anchor),
+  UNIQUE KEY ux_request(request_id),
+  KEY ix_due(due_at, id),
+  KEY ix_aggregate(aggregate_key, id),
+  KEY ix_review(status, last_error_code, updated_at),
+  CHECK (event_anchor IS NULL OR event_anchor=event_id),
+  CHECK ((status='Processing') = (lease_owner IS NOT NULL AND lease_until IS NOT NULL)),
+  CHECK (schema_version>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
+
+CREATE TABLE pub_inbox (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event_id VARCHAR(96) NOT NULL,
+  consumer_key VARCHAR(80) NOT NULL,
+  event_type VARCHAR(100) NOT NULL,
+  schema_version INT NOT NULL,
+  aggregate_key VARCHAR(128) NOT NULL,
+  digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  trace_id VARCHAR(96) NOT NULL,
+  processed_at DATETIME(6) NOT NULL,
+  UNIQUE KEY ux_receipt(event_id, consumer_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

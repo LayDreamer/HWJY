@@ -1,0 +1,15 @@
+{
+  "migrations": [
+    {
+      "version": "20261227.102",
+      "name": "G1-02 local main",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "001.main.sql",
+      "checksum": "3fbd79da407c1692a05f04ede1dbb2c4ab7293aae4f93cfb463aa45aa31c2d50",
+      "rollbackPath": "001.main.down.sql",
+      "rollbackChecksum": "b21e880bb04155eb1108f84a72ce45a15897b1c9b729299dfe2abb3bc0868123",
+      "dependsOn": []
+    }
+  ]
+}

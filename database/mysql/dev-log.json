@@ -1,0 +1,26 @@
+{
+  "migrations": [
+    {
+      "version": "20260916.001",
+      "name": "P0 migration bootstrap",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "bootstrap/V20260916.001_bootstrap.sql",
+      "checksum": "b722b1238bff5b15536d20b52c13511a7b781a6a67ca4bed4c9e10102eb2d1d0",
+      "dependsOn": []
+    },
+    {
+      "version": "20261227.002",
+      "name": "G0 development log",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "dev/log.sql",
+      "checksum": "7976a8e393aaf604e3517c755e5e44974dd734db912a761e7f2a8a3fa1a58f6d",
+      "rollbackPath": "dev/log.down.sql",
+      "rollbackChecksum": "4bf8ac5c08570ecbad2a0d117cc962d0b669d96d7c4f70381d83ee6083d9af33",
+      "dependsOn": [
+        "20260916.001"
+      ]
+    }
+  ]
+}

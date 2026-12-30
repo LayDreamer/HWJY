@@ -1,0 +1,13 @@
+**
+!artifacts/dev/api/**
+!artifacts/dev/init/**
+!database/mysql/**
+!deploy/dev/start.sh
+**/ConfigCenter/**
+**/appsettings*.json
+**/InitData/**
+**/*.exe
+**/*.db
+**/*.pdb
+**/*.sqlite
+**/.secrets/**

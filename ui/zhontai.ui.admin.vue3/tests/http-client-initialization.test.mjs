@@ -27,6 +27,7 @@ function createModuleGraph(t, clientSource) {
     './http-client': './http-client.mjs',
     '/@/api/admin/Auth': './Auth.mjs',
     '/@/stores/userInfo': './userInfo.mjs',
+    '/@/utils/loginScope': './loginScope.mjs',
     '/@/utils/storage': './storage.mjs',
     '/@/stores/themeConfig': './theme.mjs',
     '/@/utils/watermark': './watermark.mjs',
@@ -44,6 +45,7 @@ function createModuleGraph(t, clientSource) {
   writeProductionModule('http-client', clientSource)
   for (const name of ['Auth', 'Role'])
     writeProductionModule(name, readFileSync(new URL(`../src/api/admin/${name}.ts`, import.meta.url), 'utf8'))
+  writeProductionModule('loginScope', readFileSync(new URL('../src/utils/loginScope.ts', import.meta.url), 'utf8'))
   writeProductionModule('userInfo', readFileSync(new URL('../src/stores/userInfo.ts', import.meta.url), 'utf8'))
 
   // Only UI, routing, storage and HTTP adapter boundaries are replaced. The client,

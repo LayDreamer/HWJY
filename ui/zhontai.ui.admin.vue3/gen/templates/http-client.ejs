@@ -4,6 +4,7 @@ const { apiConfig, generateResponses, config } = it;
 
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, HeadersDefaults, ResponseType, RawAxiosRequestHeaders } from 'axios'
 import { ElLoading, ElMessage, LoadingOptions } from 'element-plus'
+import { loginScope } from '/@/utils/loginScope'
 import { t, lang } from '/@/i18n'
 
 export type QueryParamsType = Record<string | number, any>;
@@ -65,7 +66,7 @@ const loadingInstance: LoadingInstance = {
 }
 
 const apiWhiteList = ['/api/admin/auth/refresh', '/api/admin/auth/logout']
-let tokenRefresh: { token: string; promise: Promise<string> } | undefined
+let tokenRefresh: { scope: string; token: string; promise: Promise<string> } | undefined
 
 export class HttpClient<SecurityDataType = unknown> {
     public instance: AxiosInstance;
@@ -262,162 +263,180 @@ export class HttpClient<SecurityDataType = unknown> {
 <% } else { %>
     }: FullRequestParams): Promise<AxiosResponse<T>> => {
 <% } %>
-        const secureParams = ((typeof secure === 'boolean' ? secure : this.secure) && this.securityWorker && (await this.securityWorker(this.securityData))) || {};
-        const requestParams = this.mergeRequestParams(params, secureParams);
-        const responseFormat = (format || this.format) || undefined;
+    const owner = loginScope()
+    let sentToken: string | undefined
+    let opened = false
+    const ensureCurrent = () => {
+      if (login && owner !== loginScope()) throw new Error(t('登录状态已变化，请重新发起请求'))
+    }
+    const secureParams =
+      ((typeof secure === 'boolean' ? secure : this.secure) && this.securityWorker && (await this.securityWorker(this.securityData))) || {}
+    const requestParams = this.mergeRequestParams(params, secureParams)
+    const responseFormat = format || this.format || undefined
 
-        if (type === ContentType.FormData && body && body !== null && typeof body === "object") {
-          body = this.createFormData(body as Record<string, unknown>);
+    if (type === ContentType.FormData && body && body !== null && typeof body === 'object') {
+      body = this.createFormData(body as Record<string, unknown>)
+    }
+
+    if (type === ContentType.Text && body && body !== null && typeof body !== 'string') {
+      body = JSON.stringify(body)
+    }
+
+    // Defer app-level dependencies until the base client and API subclasses are initialized.
+    const { useUserInfo } = await import('/@/stores/userInfo')
+
+    // 请求拦截
+    const requestInterceptor = this.instance.interceptors.request.use(
+      (config) => {
+        ensureCurrent()
+        config.headers['accept-language'] = lang.value
+        this.removePending(config)
+        cancelRepeatRequest && this.addPending(config)
+
+        if (loading) {
+          opened = true
+          loadingInstance.count++
+          if (loadingInstance.count === 1) {
+            loadingInstance.target = ElLoading.service(loadingOptions)
+          }
         }
 
-        if (type === ContentType.Text && body && body !== null && typeof body !== "string") {
-          body = JSON.stringify(body);
+        const storesUseUserInfo = useUserInfo()
+        const tokenInfo = storesUseUserInfo.getTokenInfo()
+
+        const isApiWhite = apiWhiteList.some((item) => config.url.includes(item))
+        if (isApiWhite) {
+          return config
         }
 
-        // Defer app-level dependencies until the base client and API subclasses are initialized.
-        const { useUserInfo } = await import('/@/stores/userInfo')
-
-        // 请求拦截
-        const requestInterceptor = this.instance.interceptors.request.use(
-          (config) => {
-            config.headers['accept-language'] = lang.value
-
-            this.removePending(config)
-            cancelRepeatRequest && this.addPending(config)
-
-            if (loading) {
-              loadingInstance.count++
-              if (loadingInstance.count === 1) {
-                loadingInstance.target = ElLoading.service(loadingOptions)
-              }
-            }
-
-            const storesUseUserInfo = useUserInfo()
-            const tokenInfo = storesUseUserInfo.getTokenInfo()
-
-            const isApiWhite = apiWhiteList.some((item) => config.url.includes(item))
-            if (isApiWhite) {
-              return config
-            }
-
-            if (login && tokenInfo && tokenInfo.accessToken) {
-              const now = new Date().getTime()
-              const expiresAt = new Date(tokenInfo.accessTokenExpiresAt).getTime()
-              const threshold = Math.min(5 * 60 * 1000, tokenInfo.accessTokenLifeTime * 1000 * 0.5)
-              if (expiresAt - now < threshold) {
-                const accessToken = tokenInfo.accessToken
-                // 同一登录会话共享刷新结果，失败也必须结束所有等待请求。
-                if (!tokenRefresh || tokenRefresh.token !== accessToken) {
-                  const refreshPromise: Promise<string> = Promise.resolve()
-                    .then(async () => {
-                      const { AuthApi } = await import('/@/api/admin/Auth')
-                      return new AuthApi().refresh({ refreshToken: tokenInfo.refreshToken! }, { login: false, showErrorMessage: false })
-                    })
-                    .then((res) => {
-                      if (!res?.success || !res.data?.accessToken) {
-                        throw new Error(t('登录已失效，请重新登录'))
-                      }
-                      if (storesUseUserInfo.getTokenInfo()?.accessToken !== accessToken) {
-                        throw new Error(t('登录状态已变化，请重新发起请求'))
-                      }
-                      storesUseUserInfo.setTokenInfo(res.data)
-                      return res.data.accessToken
-                    })
-                    .catch((error) => {
-                      if (storesUseUserInfo.getTokenInfo()?.accessToken === accessToken) {
-                        storesUseUserInfo.clear()
-                        throw error
-                      }
-                      throw new Error(t('登录状态已变化，请重新发起请求'))
-                    })
-                    .finally(() => {
-                      if (tokenRefresh?.promise === refreshPromise) tokenRefresh = undefined
-                    })
-                  tokenRefresh = { token: accessToken, promise: refreshPromise }
-                }
-
-                return tokenRefresh.promise
-                  .then((token) => {
-                    config.headers!['Authorization'] = `Bearer ${token}`
-                    return config
-                  })
-                  .catch((error) => {
-                    cancelRepeatRequest && this.removePending(config)
+        if (login && tokenInfo && tokenInfo.accessToken) {
+          const now = new Date().getTime()
+          const expiresAt = new Date(tokenInfo.accessTokenExpiresAt).getTime()
+          const threshold = Math.min(5 * 60 * 1000, tokenInfo.accessTokenLifeTime * 1000 * 0.5)
+          if (expiresAt - now < threshold) {
+            const accessToken = tokenInfo.accessToken
+            // 同一登录会话共享刷新结果，失败也必须结束所有等待请求。
+            if (!tokenRefresh || tokenRefresh.token !== accessToken || tokenRefresh.scope !== owner) {
+              const refreshPromise: Promise<string> = Promise.resolve()
+                .then(async () => {
+                  const { AuthApi } = await import('/@/api/admin/Auth')
+                  ensureCurrent()
+                  return new AuthApi().refresh({ refreshToken: tokenInfo.refreshToken! }, { login: false, showErrorMessage: false })
+                })
+                .then((res) => {
+                  if (!res?.success || !res.data?.accessToken) {
+                    throw new Error(t('登录已失效，请重新登录'))
+                  }
+                  ensureCurrent()
+                  if (storesUseUserInfo.getTokenInfo()?.accessToken !== accessToken) {
+                    throw new Error(t('登录状态已变化，请重新发起请求'))
+                  }
+                  storesUseUserInfo.setTokenInfo(res.data, accessToken)
+                  return res.data.accessToken
+                })
+                .catch((error) => {
+                  if (owner === loginScope() && storesUseUserInfo.getTokenInfo()?.accessToken === accessToken) {
+                    storesUseUserInfo.clear()
                     throw error
-                  })
-              }
+                  }
+                  throw new Error(t('登录状态已变化，请重新发起请求'))
+                })
+                .finally(() => {
+                  if (tokenRefresh?.promise === refreshPromise) tokenRefresh = undefined
+                })
+              tokenRefresh = { scope: owner, token: accessToken, promise: refreshPromise }
             }
 
-            if (login && !isApiWhite) {
-              const accessToken = storesUseUserInfo.getToken()
-              config.headers!['Authorization'] = `Bearer ${accessToken}`
-            }
-
-            return config
-          },
-          (error) => {
-            return Promise.reject(error)
+            return tokenRefresh.promise
+              .then((token) => {
+                ensureCurrent()
+                sentToken = token
+                config.headers!['Authorization'] = `Bearer ${token}`
+                return config
+              })
+              .catch((error) => {
+                cancelRepeatRequest && this.removePending(config)
+                throw error
+              })
           }
-        )
-        // 响应拦截
-        const responseInterceptor = this.instance.interceptors.response.use(
-          (res) => {
-            cancelRepeatRequest && res.config && this.removePending(res.config)
-            loading && this.closeLoading(loading)
+        }
 
-            if (res.config?.responseType == 'blob') {
-              return res
-            }
+        if (login && !isApiWhite) {
+          const accessToken = tokenInfo?.accessToken
+          ensureCurrent()
+          sentToken = accessToken
+          config.headers!['Authorization'] = `Bearer ${accessToken}`
+        }
 
-            const data = res.data
-            if (data.success) {
-              if (showSuccessMessage) {
-                ElMessage.success({ message: data.msg ? data.msg : t('操作成功'), grouping: true })
-              }
-            } else {
-              if (showErrorMessage) {
-                ElMessage.error({ message: data.msg ? data.msg : t('操作失败'), grouping: true })
-              }
-            }
+        return config
+      },
+      (error) => {
+        return Promise.reject(error)
+      }
+    )
+    // 响应拦截
+    const responseInterceptor = this.instance.interceptors.response.use(
+      (res) => {
+        cancelRepeatRequest && res.config && this.removePending(res.config)
+        opened && this.closeLoading(true)
+        ensureCurrent()
 
-            return res
-          },
-          (error) => {
-            cancelRepeatRequest && error.config && this.removePending(error.config)
-            loading && this.closeLoading(loading)
+        if (res.config?.responseType == 'blob') {
+          return res
+        }
 
-            if (login && error?.response?.status === 401) {
-              const storesUseUserInfo = useUserInfo()
-              storesUseUserInfo.clear()
-            }
-
-            //错误处理
-            if (showErrorMessage) {
-              this.errorHandle(error)
-            }
-
-            return Promise.reject(error)
+        const data = res.data
+        if (data.success) {
+          if (showSuccessMessage) {
+            ElMessage.success({ message: data.msg ? data.msg : t('操作成功'), grouping: true })
           }
-        )
+        } else {
+          if (showErrorMessage) {
+            ElMessage.error({ message: data.msg ? data.msg : t('操作失败'), grouping: true })
+          }
+        }
 
-        return this.instance.request({
-            ...requestParams,
-            headers: {
-                ...(requestParams.headers || {}),
-                ...(type && type !== ContentType.FormData ? { "Content-Type": type } : {}),
-            } as RawAxiosRequestHeaders,
-            params: query,
-            responseType: responseFormat,
-            data: body,
-            url: path,
+        return res
+      },
+      (error) => {
+        cancelRepeatRequest && error.config && this.removePending(error.config)
+        opened && this.closeLoading(true)
+        ensureCurrent()
+
+        if (login && sentToken && sentToken === useUserInfo().getTokenInfo()?.accessToken && error?.response?.status === 401) {
+          const storesUseUserInfo = useUserInfo()
+          storesUseUserInfo.clear()
+        }
+
+        //错误处理
+        if (showErrorMessage) {
+          this.errorHandle(error)
+        }
+
+        return Promise.reject(error)
+      }
+    )
+
+    // Axios captures the interceptor chain synchronously. Do not leave it on the
+    // shared instance during I/O where a second request could inherit it.
+    try {
+      return this.instance.request({
+        ...requestParams,
+        headers: {
+          ...(requestParams.headers || {}),
+          ...(type && type !== ContentType.FormData ? { 'Content-Type': type } : {}),
+        } as RawAxiosRequestHeaders,
+        params: query,
+        responseType: responseFormat,
+        data: body,
+        url: path,
+      })
 <% if (config.unwrapResponseData) { %>
-        }).then(response => returnResponse ? response : response.data)
-<% } else { %>
-        })
+      .then((response) => (returnResponse ? response : response.data))
 <% } %>
-        .finally(() => {
-          this.instance.interceptors.request.eject(requestInterceptor)
-          this.instance.interceptors.response.eject(responseInterceptor)
-        });
-    };
+    } finally {
+      this.instance.interceptors.request.eject(requestInterceptor)
+      this.instance.interceptors.response.eject(responseInterceptor)
+    }
+  }
 }

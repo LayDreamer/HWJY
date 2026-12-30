@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 	<PropertyGroup>
 		<Description>中台接口宿主</Description>
 		<DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
@@ -48,7 +48,12 @@
 
 	<ItemGroup>
 	  <ProjectReference Include="..\..\..\platform\ZhonTai.ApiUI\ZhonTai.ApiUI.csproj" />
+      <ProjectReference Include="../../company/HWJY.Marketing/HWJY.Marketing.csproj" />
 	  <ProjectReference Include="..\ZhonTai.Admin\ZhonTai.Admin.csproj" />
+      <ProjectReference Include="../../company/HWJY.Data/HWJY.Data.csproj" />
+      <ProjectReference Include="../../company/Hwjy.G0/Hwjy.G0.csproj" />
+      <ProjectReference Include="../../company/Hwjy.Messaging/Runtime/Hwjy.Messaging.csproj" />
+      <ProjectReference Include="../../company/Hwjy.Public/Hwjy.Public.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

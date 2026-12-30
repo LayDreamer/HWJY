@@ -6096,3 +6096,47 @@ export interface WebSocketPreConnectInput {
    */
   websocketId?: number | null
 }
+
+export interface CategoryEdit {
+  code?: string | null
+  name?: string | null
+}
+
+export interface CategoryPage {
+  /** @format int64 */
+  total?: number
+  items?: CategoryRow[] | null
+}
+
+export interface CategoryRow {
+  id?: string | null
+  code?: string | null
+  name?: string | null
+  enabled?: boolean
+  /** @format int32 */
+  revision?: number
+}
+
+export interface ResultOutputCategoryPage {
+  /** 是否成功标记 */
+  success?: boolean
+  /** 编码 */
+  code?: string | null
+  /** 消息 */
+  msg?: string | null
+  /** Request trace identifier, populated for P0 error responses. */
+  traceId?: string | null
+  data?: CategoryPage
+}
+
+export interface ResultOutputCategoryRow {
+  /** 是否成功标记 */
+  success?: boolean
+  /** 编码 */
+  code?: string | null
+  /** 消息 */
+  msg?: string | null
+  /** Request trace identifier, populated for P0 error responses. */
+  traceId?: string | null
+  data?: CategoryRow
+}

@@ -14,4 +14,7 @@ public interface ILogHandler
     /// <param name="next"></param>
     /// <returns></returns>
     Task LogAsync(ActionExecutingContext context, ActionExecutionDelegate next);
+
+    /// <summary>授权先于 MVC 过滤器拒绝时，仅记录操作元数据。</summary>
+    Task LogRejectedAsync(Microsoft.AspNetCore.Http.HttpContext http, string route, long elapsed) => Task.CompletedTask;
 }

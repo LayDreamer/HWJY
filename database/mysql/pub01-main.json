@@ -1,0 +1,52 @@
+{
+  "migrations": [
+    {
+      "version": "20260916.001",
+      "name": "P0 migration bootstrap",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "bootstrap/V20260916.001_bootstrap.sql",
+      "checksum": "b722b1238bff5b15536d20b52c13511a7b781a6a67ca4bed4c9e10102eb2d1d0",
+      "dependsOn": []
+    },
+    {
+      "version": "20261227.001",
+      "name": "G0 development main",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "dev/main.sql",
+      "checksum": "773516d0f60b0a60f40717c21b814d9914322ef1e06766b529ccceceb9de39f4",
+      "rollbackPath": "dev/main.down.sql",
+      "rollbackChecksum": "9e280a7d5c8f8426d0cdca0c942c973ca0590210e25bc56fa8433e43f6ff4684",
+      "dependsOn": [
+        "20260916.001"
+      ]
+    },
+    {
+      "version": "20261227.003",
+      "name": "G0 category proof",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "dev/category.sql",
+      "checksum": "aecbcfbfbbfbfd1ccb9d27a09153a761ef329f65c7453e7b535080c4358abea3",
+      "rollbackPath": "dev/category.down.sql",
+      "rollbackChecksum": "ba60a312b989f9c8dd40f6a536cb1c408b6e2a58ae5850db64f437f6a2043218",
+      "dependsOn": [
+        "20261227.001"
+      ]
+    },
+    {
+      "version": "20261229.301",
+      "name": "PUB-01 local catalog candidate",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "dev/pub01.sql",
+      "checksum": "ba522caaea49e94d2bdb1cc56dee2b06b9bda51591706cff52129fdef54b1b87",
+      "rollbackPath": "dev/pub01.down.sql",
+      "rollbackChecksum": "2923fd343c387e59ed6b76055164413028eed7ba7bf504f50cd8e910b67d6dbc",
+      "dependsOn": [
+        "20261227.003"
+      ]
+    }
+  ]
+}

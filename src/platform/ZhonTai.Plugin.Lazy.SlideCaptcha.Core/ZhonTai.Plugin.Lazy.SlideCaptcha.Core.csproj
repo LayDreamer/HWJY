@@ -1,6 +1,8 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFramework>netstandard2.1</TargetFramework>
+        <!-- Let the SDK emit documentation under obj and copy it to bin. Preserve the tracked API reference. -->
+        <DocumentationFile />
 		<Description>中台滑动验证码库</Description>
 		<PackageTags>Slide captcha;Verification code;</PackageTags>
 	</PropertyGroup>

@@ -112,8 +112,97 @@ public sealed class P0MigrationAcceptanceTests
         Assert.Empty(new P0MigrationExecutor(connectionString, Path.GetDirectoryName(manifestPath)!).Apply(manifestPath, "p0-t4-acceptance-after-lock").AppliedVersions);
     }
 
+    [P0T4MySqlFact]
+    [Trait("P0Gate", "Required")]
+    public void G0CategoryMigrationPreservesPlatformAndReplays()
+    {
+        var cs = RequireT4Connection();
+        var manifest = FindFile("database", "mysql", "dev-main.json");
+        using var db = new FreeSqlBuilder().UseConnectionString(DataType.MySql, cs).UseAutoSyncStructure(false).Build();
+        ResetP0ReleaseSchema(db);
+        var executor = new P0MigrationExecutor(cs, Path.GetDirectoryName(manifest)!);
+        executor.Apply(manifest, "g0");
+        Assert.Empty(executor.Apply(manifest, "g0").AppliedVersions);
+        int Count(string sql) => db.Ado.QuerySingle<int>(sql);
+        Assert.Equal(5, Count("select count(*) from base_permission_api"));
+        Assert.Equal(3, Count("select count(*) from information_schema.statistics where table_schema=database() and table_name='pub_g0_category' and index_name='ux_g0_category' and non_unique=0"));
+        db.Ado.ExecuteNonQuery("insert into base_dict_type(Id,ParentId,Enabled,IsTree,Sort,IsDeleted) values(771,0,1,0,1,0)");
+        const string insert = "insert into pub_g0_category(Id,SubjectId,OrgId,Code,Name,Enabled,Revision,CreatedUserId,CreatedTime) values ";
+        db.Ado.ExecuteNonQuery(insert + "(1,0,10,'X','demo',1,1,10,utc_timestamp())");
+        Assert.ThrowsAny<Exception>(() => db.Ado.ExecuteNonQuery(insert + "(2,0,10,'X','duplicate',1,1,10,utc_timestamp())"));
+        Assert.ThrowsAny<Exception>(() => db.Ado.ExecuteNonQuery(insert + "(3,0,10,'Y','invalid',1,0,10,utc_timestamp())"));
+        Assert.Equal(1, Count("select count(*) from pub_g0_category"));
+        RequireT4Connection();
+        executor.Rollback(manifest, "20261227.003", "g0");
+        Assert.Equal(0, Count("select count(*) from information_schema.tables where table_schema=database() and table_name in ('pub_g0_category','pub_g0_command')"));
+        Assert.Equal(0, Count("select count(*) from base_permission_api"));
+        Assert.Equal(1, Count("select count(*) from base_dict_type where Id=771"));
+        executor.Recover(manifest, "20261227.003", "g0");
+        executor.Verify(manifest);
+        Assert.Equal(5, Count("select count(*) from base_permission_api"));
+        Assert.Equal(1, Count("select count(*) from base_dict_type where Id=771"));
+        RequireT4Connection();
+        executor.Rollback(manifest, "20261227.003", "g0");
+        ResetP0ReleaseSchema(db);
+    }
+
+    [P0T4MySqlFact]
+    [Trait("P0Gate", "Required")]
+    public void G0FailedDdlRequiresRestoreBeforeRetry()
+    {
+        var cs = RequireT4Connection();
+        using var db = new FreeSqlBuilder().UseConnectionString(DataType.MySql, cs).UseAutoSyncStructure(false).Build();
+        var path = FindFile("database", "mysql", "dev-log.json");
+        var root = Path.GetDirectoryName(path)!;
+        var release = new P0MigrationExecutor(cs, root);
+        ResetP0ReleaseSchema(db);
+        release.Apply(path, "g0");
+        const string sentinel = "insert into p0_release_metadata values ('canary','preserve',utc_timestamp())";
+        db.Ado.ExecuteNonQuery(sentinel);
+        var snapshot = db.Ado.QuerySingle<string>("select `Value` from p0_release_metadata where `Key`='canary'");
+        var fixture = Directory.CreateTempSubdirectory("hwjy-g0-");
+        try
+        {
+            var manifest = P0MigrationManifest.Load(path);
+            foreach (var entry in manifest.Migrations)
+            {
+                foreach (var file in new[] { entry.Path, entry.RollbackPath }.Where(x => !string.IsNullOrEmpty(x)))
+                {
+                    var dest = Path.Combine(fixture.FullName, file);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                    File.Copy(Path.Combine(root, file), dest);
+                }
+            }
+            var sql = Path.Combine(fixture.FullName, "fail.sql");
+            File.WriteAllText(sql, "create table p0_partial (id int primary key); signal sqlstate '45000' set message_text='G0 expected';");
+            var failed = Path.Combine(fixture.FullName, "fail.json");
+            manifest.Migrations.Add(new P0MigrationManifestEntry {
+                Version="20261227.099", Name="failure probe", Path="fail.sql", Direction="Forward", Provider="MySql",
+                DependsOn=["20261227.002"], Checksum=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(sql)))
+            });
+            File.WriteAllText(failed, System.Text.Json.JsonSerializer.Serialize(manifest));
+            var test = new P0MigrationExecutor(cs, fixture.FullName);
+            Assert.Throws<MySqlException>(() => test.Apply(failed, "g0"));
+            Assert.Equal("Failed", db.Ado.QuerySingle<string>("select Status from p0_schema_migration where Version='20261227.099'"));
+            Assert.Equal(1, db.Ado.QuerySingle<int>("select count(*) from information_schema.tables where table_schema=database() and table_name='p0_partial'"));
+            Assert.Throws<InvalidOperationException>(() => test.Apply(failed, "g0"));
+            // Rebuild this one-off fixture and restore its only application value.
+            ResetP0ReleaseSchema(db);
+            release.Apply(path, "g0");
+            db.Ado.ExecuteNonQuery("insert into p0_release_metadata values ('canary',@snapshot,utc_timestamp())", new { snapshot });
+            release.Verify(path);
+            Assert.Equal("preserve", db.Ado.QuerySingle<string>("select `Value` from p0_release_metadata where `Key`='canary'"));
+        }
+        finally
+        {
+            fixture.Delete(true);
+            ResetP0ReleaseSchema(db);
+        }
+    }
+
     private static void ResetP0ReleaseSchema(IFreeSql db)
     {
+        RequireT4Connection();
         var tables = db.Ado.Query<string>("select table_name from information_schema.tables where table_schema = database() and (table_name like 'base_%' or table_name like 'p0_%')");
         foreach (var table in tables)
         {

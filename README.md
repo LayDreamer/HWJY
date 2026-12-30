@@ -164,3 +164,17 @@ dotnet run --project tools/AdminCore.P0.Release -- apply --confirm
 ```
 
 完整隔离 MySQL 验收使用 `pwsh -NoProfile -File tools/run-p0-gate.ps1 -Mode Full`，入口自动创建并停止独立的 `127.0.0.1:33306` 实例，使用专用账号和四个全新验收库，不需要手工设置连接串。测试在连接前拒绝 3306，并核对服务端端口、实例 UUID 和数据目录，避免连接或修改本机已有数据库。运行参数见 [质量 Gate 说明](tools/QUALITY-GATE.md)。
+
+
+## 本机开发基线
+
+仅用于开发。签名仍开启。Windows 在新的私有目录生成一次独立开发签名，勿使用生产签名。PowerShell 7 从检出根目录运行下面的命令。目录的父级必须已存在。
+
+~~~powershell
+. ./tools/New-DevSigning.ps1 -OutputDirectory (Join-Path (Split-Path (Get-Location).Path) 'DevSigning')
+dotnet build src/ZhonTai.sln -c Release
+~~~
+
+后续会话将 HWJYSigningRoot 指向同一密钥目录。其他构建环境按项目名提供外部签名文件。旧签名身份不沿用。运行前必须单独注入数据库、日志、JWT、缓存与初始身份配置。日志数据库使用 HWJY_LOG_DB，QuestDB 另需 HWJY_QUEST_URL、HWJY_QUEST_USER、HWJY_QUEST_PASSWORD。空模板不能直接启动真实环境。初始化须使用独立授权的凭据，不应恢复旧示例身份。
+
+四个实验模块各用独立进程和独立数据库。禁止将实验迁移合并执行。旧安装包只接受相应的历史摘要。新版本需重建清单和安装控制文件，并重新验证签名挂载、初始化和恢复。只读用户辅助脚本仅供获准的原环境使用，不随构建运行。

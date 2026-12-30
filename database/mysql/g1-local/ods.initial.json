@@ -1,0 +1,15 @@
+{
+  "migrations": [
+    {
+      "version": "20261227.101",
+      "name": "G1-02 local ods",
+      "provider": "MySql",
+      "direction": "Forward",
+      "path": "001.ods.sql",
+      "checksum": "ac6a10eb7c3a1acdbb5dfd145c900fedf48f57e87c67c3005af1036df9d69116",
+      "rollbackPath": "001.ods.down.sql",
+      "rollbackChecksum": "267b42a07e5990a2412ec990407691c2c0f9ee9e78f354fd56a7fe7337788c48",
+      "dependsOn": []
+    }
+  ]
+}

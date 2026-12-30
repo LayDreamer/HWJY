@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputPath Condition="'$(HWJY_G1_LAB_SLOT)'=='r1'">bin/R1/$(Configuration)/</OutputPath>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HWJY.Collector.Local/HWJY.Collector.Local.csproj" />
+  </ItemGroup>
+</Project>
