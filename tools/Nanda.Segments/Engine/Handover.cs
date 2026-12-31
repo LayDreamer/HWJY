@@ -67,10 +67,20 @@ public static class Handover
         return rows;
     }
 
+    // Verify the sealed edition before returning a locator. Never return a payment or code payload.
+    public static (long Run,string Digest,string Observation) Trace(Plan plan,Archive archive,string table,string key)
+    {
+        var verified=Verify(plan,archive);
+        if(!verified.TryGetValue((table,key),out var row)) throw new InvalidDataException("MissingObservation");
+        return (archive.Receipt.Run,archive.Receipt.Digest,row.Hash);
+    }
+
     public static Review Evaluate(Rehearsal input)
     {
         var full = input.History.Receipt;
         var final = input.Final.Receipt;
+        if (input.Proofs.Distinct(StringComparer.Ordinal).Count()!=input.Proofs.Length ||
+            input.Proofs.Except(Required,StringComparer.Ordinal).Any()) throw new InvalidDataException("ProofSet");
         if (final.Prior != full.Run || full.Run == final.Run) throw new InvalidDataException("Lineage");
         var old = Verify(input.Plan, input.History);
         var now = Verify(input.Plan, input.Final);

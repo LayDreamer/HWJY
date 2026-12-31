@@ -50,6 +50,13 @@ function fixture(){
   sql("INSERT INTO data01_ods.lab_publication VALUES ("+num+",'T1','E1','"+source+"','S1','"+type+"','v"+num+"',DATE_ADD('2026-06-01',INTERVAL "+num+" SECOND),"+count+",'"+digest(body)+"',CONVERT(0x"+Buffer.from(body).toString('hex')+" USING utf8mb4),'"+state+"')")
  }
  insert(1,[line,{...line,row:'L02',at:'2026-01-01T00:00:00Z'},{...line,row:'L03',status:'Reversal',quantity:-2,original:'L01',at:'2026-01-01T00:00:00Z'}])
+ const sale={...line,quantity:4}
+ const first={...line,row:'R1',doc:'RT-1',status:'Return',quantity:-2,original:'L01',at:'2025-03-01T00:00:00Z'}
+ const next={...first,row:'R2',doc:'RT-2',quantity:-1.5,at:'2026-02-01T00:00:00Z'}
+ const adjustments=()=>{
+  insert(6,[next,sale,first])
+  insert(7,[{...next,quantity:-1},sale,first])
+ }
  insert(2,[{...line,previous:'v1',quantity:3}])
  insert(3,[line],'Nanda','Product','Staging')
  insert(4,[line],'Nanda','Product','Published',2)
@@ -57,11 +64,12 @@ function fixture(){
  for(const [i,src] of ['ETS','NC','EAS','OA'].entries())insert(10+i,[line],src)
  insert(20,Array.from({length:1000},(_,i)=>({...line,row:'PERF'+i,doc:'ORD'+(i>>1)})))
  for(const [i,t] of JSON.parse(read('tools/data01/tables.json')).entries())insert(100+i,[{...line,row:'ND'+i}], 'Nanda',t)
+ return adjustments
 }
 async function run(){
  assert.equal(docker(['context','show']),'desktop-linux')
  assert(!process.env.DOCKER_HOST)
- const label='hwjy.task='+(process.env.D01_TASK==='HWJY-INTEGRATION-01'?'HWJY-INTEGRATION-01':'HWJY-DATA-BATCH-01')
+ const label='hwjy.task='+(process.env.D01_TASK==='HWJY-DATA-BATCH-02'?'HWJY-DATA-BATCH-02':process.env.D01_TASK==='HWJY-INTEGRATION-01'?'HWJY-INTEGRATION-01':'HWJY-DATA-BATCH-01')
  const image='mysql:8.4.11@sha256:0f51e63e537a1f176423fa03ef559aabe6fa4372a53160a44bc7e75da7d15364'
  console.log(name,'disposable regression, tmpfs, retire in finally',new Date().toISOString())
  net=docker(['network','create','--label',label,name])
@@ -75,7 +83,7 @@ async function run(){
    await wait(800)
  }
  assert.match(env.D01_UUID,/^[0-9a-f-]{36}$/)
- fixture()
+ const adjustments=fixture()
  const publish=require('./publish.cjs')({sql,uid,read,digest,agent:query=>{
    const saved=env.MYSQL_PWD
    try{
@@ -92,7 +100,7 @@ async function run(){
    if(await fetch(root+'/api/data01/v1/me').then(r=>r.status===401).catch(()=>false))break
    await wait(300)
  }
- await require('./checks.cjs')({root,env,sql,wait,publish})
+ await require('./checks.cjs')({root,env,sql,wait,publish,adjustments})
  assert.equal(sql("SELECT COUNT(*) FROM data01_ods.int_projection_work WHERE scope_version_id IN (998,999) AND attempt_no=0 AND state='Pending' AND fencing_token=0"),'2')
  console.log('foreign consumer + outside scope untouched, token zero')
 

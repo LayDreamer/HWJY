@@ -245,6 +245,8 @@ try {
         @{ Mode = 'frontend'; Files = @("$ui/src/views/company/orders/index.vue") },
         @{ Mode = 'backend'; Files = @($service, 'docs/example.md') },
         @{ Mode = 'backend'; Files = @('src/modules/company/Order/Services/Order.cs') },
+        @{ Mode = 'full'; Files = @('database/mysql/platform03/up.sql') },
+        @{ Mode = 'full'; Files = @('tools/run-quality-gate.ps1') },
         @{ Mode = 'full'; Files = @($page, $service) },
         @{ Mode = 'full'; Files = @($page, "$ui/pnpm-lock.yaml") },
         @{ Mode = 'full'; Files = @($service, 'src/modules/company/Order/Order.csproj') }
@@ -253,6 +255,11 @@ try {
         foreach ($path in $case.Files) { Write-TestFile $path "scoped change`n" }
         $head = New-TestCommit
         Assert-Plan -Name "PR: $($case.Files)" -Expected $case.Mode -EventName pull_request -Event (New-PullRequestEvent $base $head) -ExpectedRouting $false
+        foreach($ref in 'develop','dev','master'){
+            $ordinary = New-PushEvent $base $head
+            $ordinary.ref = "refs/heads/$ref"
+            Assert-Plan -Name "$ref push $($case.Files)" -Expected $case.Mode -EventName push -Event $ordinary
+        }
         Assert-Plan -Name "push: $($case.Files)" -Expected $case.Mode -EventName push -Event (New-PushEvent $base $head)
         if ($case.Mode -ne 'full') {
             Assert-PlanEntryPoint -Name "scoped CLI $head" -EventName pull_request -Event (New-PullRequestEvent $base $head) -ExpectedMode $case.Mode
@@ -318,6 +325,17 @@ try {
     New-TestBranch $base
     Write-TestFile 'docs/push.md'
     $docsHead = New-TestCommit
+    foreach($flag in 'created','deleted','forced','missing','zero','unknown'){
+        $ev = New-PushEvent $base $docsHead
+        $ev.ref = 'refs/heads/develop'
+        switch($flag){
+            zero { $ev.before = '0' * 40 }
+            unknown { $ev.before = 'a' * 40 }
+            missing { $ev.before = '' }
+            default { $ev | Add-Member -Force NoteProperty $flag $true }
+        }
+        Assert-Plan -Name "develop $flag" -Expected full -EventName push -Event $ev
+    }
     Assert-Plan -Name 'documentation-only direct push' -Expected docs -EventName push -Event (New-PushEvent $base $docsHead)
 
     New-TestBranch $base

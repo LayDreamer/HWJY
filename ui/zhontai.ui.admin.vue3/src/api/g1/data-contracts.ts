@@ -79,14 +79,6 @@ export interface ResultOutputCenter {
 }
 
 export interface Center {
-  collector?: string;
-  agentHeartbeat?: string | null;
-  agentState?: string;
-  checkedAt?: string | null;
-  preflight?: string;
-  leaseUntil?: string | null;
-  nextDue?: string | null;
-  lastActivity?: string | null;
   instance?: string | null;
   company?: string | null;
   setting?: ScopeSetting;
@@ -106,6 +98,14 @@ export interface Center {
   issues?: number;
   pulse?: string | null;
   policy?: PolicyInfo;
+  collector?: string | null;
+  leaseUntil?: string | null;
+  nextDue?: string | null;
+  agentHeartbeat?: string | null;
+  agentState?: string | null;
+  preflight?: string | null;
+  checkedAt?: string | null;
+  lastActivity?: string | null;
 }
 
 export interface ScopeSetting {
@@ -174,7 +174,6 @@ export interface PageRunInfo {
 }
 
 export interface RunInfo {
-  recentBatches?: BatchInfo[] | null;
   id?: string | null;
   round?: string | null;
   instance?: string | null;
@@ -213,6 +212,19 @@ export interface RunInfo {
   publishedAt?: string | null;
   /** @format double */
   seconds?: number | null;
+  recentBatches?: BatchInfo[] | null;
+}
+
+export interface BatchInfo {
+  /** @format int32 */
+  attempt?: number;
+  /** @format int32 */
+  sequence?: number;
+  /** @format int32 */
+  rows?: number;
+  digest?: string | null;
+  state?: string | null;
+  at?: string | null;
 }
 
 export interface PageLinkInfo {
@@ -334,18 +346,6 @@ export interface RunDetails {
   inputs?: Record<string, string> | null;
   /** @format int32 */
   issueCount?: number;
-}
-
-export interface BatchInfo {
-  /** @format int32 */
-  attempt?: number;
-  /** @format int32 */
-  sequence?: number;
-  /** @format int32 */
-  rows?: number;
-  digest?: string | null;
-  state?: string | null;
-  at?: string | null;
 }
 
 /** 结果输出 */

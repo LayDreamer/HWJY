@@ -12,7 +12,7 @@ overrides:
   'follow-redirects@>=1.16.0 <1.16.2': 1.16.2
   'brace-expansion@>=5 <6': 5.0.12
   'immutable@>=5 <6': 5.1.9
-  'js-yaml@>=4 <5': 4.3.2
+  'js-yaml@>=4 <5': 4.3.3
   'nanoid@>=3 <4': 3.3.18
   'nanoid@>=5 <6': 5.1.16
   'postcss@>=8 <9': 8.5.29

@@ -4,7 +4,12 @@ import { auth } from '/@/utils/authFunction'
 
 export const api = new NandaApi()
 export const can = (action: string) => auth('api:admin:nanda:' + action)
-export const pagePath = (name: string) => '/platform/system/g1-' + name
+export const pagePath = (name: string) => {
+  if (import.meta.env.VITE_HWJY_DEMO === 'synthetic-v1') {
+    return name === 'unified' ? '/data01/unified' : '/g1/' + name
+  }
+  return '/platform/system/g1-' + name
+}
 
 type Result<T> = { success?: boolean; data?: T | null; msg?: string | null }
 

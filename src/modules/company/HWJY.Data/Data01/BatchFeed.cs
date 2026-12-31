@@ -31,6 +31,12 @@ public sealed partial class BatchFeed(LocalData data,Scope scope) : IBatchFeed
             SELECT COUNT(*) FROM int_c02_access WHERE tenant=@p0 AND org=@p1 AND company=@p2
             AND source=@p3 AND instance=@p4 AND consumer=@p6 AND actor=@p7 AND capability=@p8 FOR SHARE
             """,[..Key(k),capability])==1,"Forbidden");
+        if(k.Source=="Nanda" && !k.Projected)
+            Need(db.Number("""
+                SELECT COUNT(*) FROM int_nd_task t JOIN int_nd_policy p ON p.alias_name=t.alias_name AND p.org_id=t.org_id
+                WHERE t.run_id=@p5 AND t.kind='segment' AND t.alias_name=@p3 AND t.state='Done' AND p.enabled=1
+                  AND p.revision=t.policy_revision AND p.company_id=@p2 AND p.instance_name=@p4 AND t.org_id=@p1 FOR SHARE
+                """,Key(k))==1,"Forbidden");
         if(k.Source!="Nanda")
             Need(db.Number("""
                 SELECT COUNT(*) FROM int_nd_task t JOIN int_nd_policy p ON p.alias_name=t.alias_name AND p.org_id=t.org_id

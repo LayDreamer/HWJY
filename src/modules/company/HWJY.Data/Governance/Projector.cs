@@ -149,13 +149,7 @@ public sealed class Projector(LocalData data,long? workerEpoch=null)
         using (var main = data.Main())
             if (Previous(main, work) is { } applied) return applied;
         var profile=data.Settings.Sources.Single(x=>x.Alias==work.Alias);
-        // Only partition rules whose entire dependency set fits in the bounded parent index.
-        string? child=profile.Objects switch {
-            [{Budget:not null,Name:"Line"}]=>"Line",
-            [{Name:"Catgory"},{Name:"Product",Budget:not null}]=>"Product",
-            _=>null
-        };
-        using var spool=child==null?null:new ProjectionSpool(child,data.Runtime.Budget.SpoolBytes);
+        using var spool=Spool(profile,data.Runtime.Budget.SpoolBytes);
         var pub = new PublishedReader(data).Restore(work.Alias, work.Round, work.Inputs, true,
             spool==null ? null : spool.Append);
         spool?.Attach(pub);
@@ -215,6 +209,17 @@ public sealed class Projector(LocalData data,long? workerEpoch=null)
             });
         }
         finally { Release(lease); }
+    }
+
+    internal static ProjectionSpool? Spool(HWJY.Collector.Core.SourceProfile profile,long quota)
+    {
+        // Only partition rules whose entire dependency set fits in the bounded parent index.
+        string? child=profile.Objects switch {
+            [{Budget:not null,Name:"Line"}]=>"Line",
+            [{Name:"Catgory"},{Name:"Product",Budget:not null}]=>"Product",
+            _=>null
+        };
+        return child==null?null:new ProjectionSpool(child,quota);
     }
 
     private static void SaveIssue(Sql db,Finding issue)

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const {randomUUID}=require('node:crypto')
-module.exports=async({root,env,sql,wait,publish})=>{
+module.exports=async({root,env,sql,wait,publish,adjustments})=>{
  let count=0
  const call=async(path,data,role='maker',expected=200,key=randomUUID())=>{
   let r=await fetch(root+'/api/data01/v1/'+path,{method:'POST',headers:{Authorization:'Bearer '+env['D01_'+role],'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(data)})
@@ -167,5 +167,17 @@ module.exports=async({root,env,sql,wait,publish})=>{
  assert.equal(projected.filter(f=>f.reason==='MissingMapping').length,1)
  assert.deepEqual(await load(),projected)
  console.log('G1 real publication -> D01 missing 2 -> approved SKU18, historical quantity 12, unmatched 1, idempotent replay')
+ adjustments()
+ const withdrawn=(await submit([mapping]))[0]
+ await change('Withdraw',withdrawn,'checker',403)
+ await change('Withdraw',withdrawn)
+ await change('Approve',withdrawn,'checker',409)
+ await processBatch(6)
+ const overflow=(await query('facts',{batch:'6'})).items
+ assert.equal(overflow.filter(x=>x.reason==='InvalidAdjustment' && x.output_line.quantity===null).length,2)
+ await processBatch(7)
+ const balanced=(await query('facts',{batch:'7'})).items
+ assert.deepEqual(balanced.map(x=>x.output_line.quantity).sort((a,b)=>a-b),[-12,-12,24])
+ console.log('Data02 withdrawn rule cannot activate; 24-12-18 pending, 24-12-12 accepted')
  console.log('40 Nanda structure labels, five source adapters PASS requests',count)
 }

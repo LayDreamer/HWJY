@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { generateApi } from 'swagger-typescript-api'
 
-const port = process.env.HWJY_G1_LAB_SLOT === 'r1' ? (process.env.HWJY_G1_R2_CLONE === 'isolated' ? 18512 : 18502) : process.env.HWJY_G1_LAB_SLOT === 'isolated' ? 18492 : 18482
+const port = Number(process.env.HWJY_G1_API_PORT) || (process.env.HWJY_G1_LAB_SLOT === 'r1' ? (process.env.HWJY_G1_R2_CLONE === 'isolated' ? 18512 : 18502) : process.env.HWJY_G1_LAB_SLOT === 'isolated' ? 18492 : 18482)
 const reply = await fetch('http://127.0.0.1:' + port + '/doc/admin/swagger/admin/swagger.json', { redirect: 'error' })
 if (!reply.ok) throw Error('G1 local OpenAPI unavailable')
 const spec = await reply.json()

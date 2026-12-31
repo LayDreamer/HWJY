@@ -1,0 +1,9 @@
+services:
+  api:
+    image: hwjy-host:demo-a3bd0f2
+    environment:
+      HWJY_LOCAL_DEMO: synthetic-v1
+  web:
+    image: hwjy-web:demo-a3bd0f2
+    volumes:
+      - ../demo/nginx.conf:/etc/nginx/conf.d/default.conf:ro

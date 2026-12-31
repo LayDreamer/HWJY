@@ -3,7 +3,7 @@
     <el-card shadow="never">
       <template #header>
         <div class="heading">
-          <strong>{{ t('后台管理系统') }}</strong>
+          <strong>{{ demo ? '汉武数智运营平台 · 本地模拟环境' : t('后台管理系统') }}</strong>
           <el-input v-if="pages.length" v-model.trim="query" clearable placeholder="搜索已授权功能" aria-label="搜索已授权功能" />
         </div>
       </template>
@@ -53,9 +53,15 @@ const pages = computed(() => {
   collect(store.routesList as unknown as Menu[])
   return Array.from(links.values())
 })
+const demo = computed(() => import.meta.env.VITE_HWJY_DEMO === 'synthetic-v1' && pages.value.some(x => x.path === '/g1/center'))
 const groups = computed(() => {
   const result = [
-    { label: '业务办理', items: pages.value.filter((x) => /^\/(marketing|public|g1|g0|data01)\//.test(x.path)) },
+    ...(demo.value ? [
+      { label: '数据采集', items: pages.value.filter(x => x.path.startsWith('/g1/')) },
+      { label: '数据治理', items: pages.value.filter(x => x.path.startsWith('/data01/')) },
+      { label: '营销管理', items: pages.value.filter(x => x.path.startsWith('/marketing/')) },
+      { label: '公共服务', items: pages.value.filter(x => /^\/(public|g0)\//.test(x.path)) },
+    ] : [{ label: '业务办理', items: pages.value.filter((x) => /^\/(marketing|public|g1|g0|data01)\//.test(x.path)) }]),
     { label: '平台管理', items: pages.value.filter((x) => !/^\/(marketing|public|g1|g0|data01)\//.test(x.path)) },
   ]
   return result

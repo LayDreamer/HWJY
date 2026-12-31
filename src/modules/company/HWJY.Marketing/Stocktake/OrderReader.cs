@@ -40,6 +40,9 @@ internal static class OrderReader
         }
         var related=db.Read(sql+" e.RefDoc=@p2 AND e.Kind IN ('return','open') ORDER BY e.Seq FOR SHARE",
             Read,terms.Org,terms.Subject,doc).Select(x=>x.Line).ToArray();
+        if(related.Any(x=>x.Original!=sale.Line.Doc || x.Task!=sale.Line.Task || x.Version!=sale.Line.Version) ||
+           related.SelectMany(x=>x.Physical).GroupBy(x=>x).Any(g=>g.Count()!=1 || !sale.Line.Physical.Contains(g.Key)))
+            throw new Refusal("InconsistentHistory");
         return new(sale.Line,sale.At,child.Line.Original,related.Where(x=>x.Kind=="return").ToArray(),
             related.Where(x=>x.Kind=="open").SelectMany(x=>x.Physical).ToArray()){PriorDocuments=chain.ToArray()};
     }

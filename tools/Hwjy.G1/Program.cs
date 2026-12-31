@@ -27,6 +27,18 @@ try
     var cfg = target.Settings;
     switch (args)
     {
+        case ["register-local-demo"] when target.IsLab && !target.Extended && target.ApiPort==18492 &&
+            Environment.GetEnvironmentVariable("HWJY_LOCAL_DEMO")=="synthetic-v1":
+            using(var ods=target.Open(cfg.Ods,"g1_migrate"))
+            {
+                var folder=Path.GetFullPath("database/mysql/g1-local");
+                var plan=Path.Combine(folder,"ods.v6.json");
+                var executor=new ZhonTai.Admin.Core.Db.P0MigrationExecutor(target.Connection(cfg.Ods,"g1_migrate"),folder);
+                executor.Apply(plan,"HWJY-LOCAL-DEMO");
+                executor.Verify(plan);
+                await Bootstrap.Register(target,ods);
+            }
+            break;
         case ["race-test"]: await RaceExercise.Run(target);break;
         case ["policy-test"]: await PolicyExercise.Run(target);break;
         case ["map"] or ["unmap"]:

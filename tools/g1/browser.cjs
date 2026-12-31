@@ -5,9 +5,9 @@ const path = require('node:path')
 const assert = require('node:assert/strict')
 const r1 = process.env.HWJY_G1_LAB_SLOT === 'r1'
 const isolated = process.env.HWJY_G1_LAB_SLOT === 'isolated'
-const web = 'http://127.0.0.1:' + (r1 ? 18501 : isolated ? 18491 : 18481)
-const api = 'http://127.0.0.1:' + (r1 ? 18502 : isolated ? 18492 : 18482)
-const lab = path.resolve(__dirname, r1 ? '../../../Runtime/G103-R1/lab' : '../../../Runtime/G1-02/lab')
+const web = 'http://127.0.0.1:' + (process.env.HWJY_G1_WEB_PORT || (r1 ? 18501 : isolated ? 18491 : 18481))
+const api = 'http://127.0.0.1:' + (process.env.HWJY_G1_API_PORT || (r1 ? 18502 : isolated ? 18492 : 18482))
+const lab = process.env.HWJY_G1_ROOT ? path.resolve(process.env.HWJY_G1_ROOT, 'lab') : path.resolve(__dirname, r1 ? '../../../Runtime/G103-R1/lab' : '../../../Runtime/G1-02/lab')
 const output = path.resolve(lab, 'browser-' + require('node:crypto').randomUUID())
 let step = 'setup'
 const progress = value => { step = value; console.log(value) }
@@ -413,7 +413,15 @@ async function main() {
   fs.mkdirSync(output)
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-background-networking','--disable-component-update'] })
   try {
-    if(process.argv.includes('--sandbox')) {
+    if (process.argv.includes('--instance')) {
+      const {call} = await signIn(browser, 'operator')
+      const sample = data(await call('products', {source:'product',page:1,size:10}))
+      assert.equal(sample.total,293)
+      assert.equal(sample.items.length,10)
+      const reply = data(await call('trace',{activity:'15'}))
+      assert.ok(reply.items.length)
+      console.log('PASS Chrome operator login, 293 products, trace', web, api)
+    } else if(process.argv.includes('--sandbox')) {
       assert.equal(process.env.HWJY_G103,'isolated-v3')
       await require('./center.cjs')(browser,{signIn,shot,menu,button,progress,api,denied,data,revoked})
     } else await verify(browser)

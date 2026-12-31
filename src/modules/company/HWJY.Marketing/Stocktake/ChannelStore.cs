@@ -44,7 +44,7 @@ internal sealed partial class ChannelStore(Session db, Access actor, string key,
     public ChannelPage Page(ChannelQuery q)
     {
         if(q.Page is <1 or >10000 || q.Size is <1 or >100 || q.Filter is null or {Length:>80}) throw Invalid("分页或筛选范围无效");
-        if(q.Order!=null || q.Bottle!=null) return Orders(q);
+        if(q.Order!=null || q.Bottle!=null || q.Product!="" || q.Line!="" || q.Mode!="") return Orders(q);
         var task=string.IsNullOrEmpty(q.TaskId)?0:Id(q.TaskId);
         var where=ScopeSql+" AND (LOCATE(@p3,Name)>0 OR LOCATE(@p3,Code)>0 OR LOCATE(@p3,Region)>0)"+
             (Restricted?" AND ManagerId=@p2 AND Enabled=1 AND UTC_DATE() BETWEEN Starts AND Ends":"");
@@ -115,7 +115,7 @@ internal sealed partial class ChannelStore(Session db, Access actor, string key,
         return SampleCatalog.Recognize(t.Plan,t.Snapshot,line,units,"scan").ToArray();
     }
 
-    public ChannelReceipt Write(object input,bool child=false)
+    public ChannelReceipt Write(object input,bool child=false,StandardCheck? standard=null)
     {
         if(!Guid.TryParseExact(key,"D",out var uuid) || uuid==Guid.Empty) throw Invalid("缺少请求号","Idempotency-Key");
         string request=Store.Hash($"{Org}/{Subject}/{actor.User}/{operation}/{uuid:D}");
@@ -124,6 +124,9 @@ internal sealed partial class ChannelStore(Session db, Access actor, string key,
         db.Read("SELECT Code FROM mkt_ch_party WHERE "+ScopeSql+" ORDER BY Code FOR UPDATE",r=>r.GetString(0),Org,Subject);
         if(input is Movement { Lines:not null } batch)
             return Batch(batch,request,digest);
+        if(!child && Multi && input is Movement && db.Read(
+            "SELECT 1 FROM mkt_m03_order WHERE "+ScopeSql+" AND RequestKey=@p2",r=>true,Org,Subject,request).Any())
+            throw Conflict("请求号已用于多行订单");
         if(!child && input is Movement one &&
             (Reserved(one.Doc) || Reserved(one.RefDoc) || one.Kind is "refuse" or "back" ||
              Multi && db.Read("SELECT 1 FROM mkt_m03_order WHERE "+ScopeSql+" AND OrderNo=@p2",r=>true,Org,Subject,one.Doc).Any()))
@@ -179,6 +182,11 @@ internal sealed partial class ChannelStore(Session db, Access actor, string key,
         ChannelReceipt Note(ChannelNote n,string id)
         {
             var task=CheckTask(n.Scan.TaskId);
+            if(n.Variance!=null)
+            {
+                var review=Variance(task,n);
+                return Record(id,"note","","",review.Original,0,task.Id,review);
+            }
             if(n.Scan.Source is not ("ETS" or "NANDA" or "A05") || n.Scan.Alias is not {Length:>0 and <=128} ||
                n.Reason is not ("冲突" or "失效" or "缺失" or "已复核") || !SampleCatalog.IsReference(n.Evidence)) throw Invalid("核查凭据或原因无效");
             return Record(id,"note","","","",0,task.Id,new {n.Scan.Source,CodeRef=Store.Hash(n.Scan.Alias),n.Reason,n.Evidence});
@@ -187,7 +195,7 @@ internal sealed partial class ChannelStore(Session db, Access actor, string key,
         ChannelReceipt Move(Movement m)
         {
             var t=CheckTask(m.TaskId);
-            var change=Apply(t,m);
+            var change=Apply(t,m,standard);
             object details=new {t.Plan.ProductCode,t.Plan.BatchId,t.Snapshot.StandardUnit,t.ApprovedVersion,t.BatchKey,
                 m.Evidence,Physical=change.Ids.Select(i=>Store.Hash(i)[..16])};
             if(t.Plan.Dealer is {} dealer && t.Plan.Shop is {} shop)

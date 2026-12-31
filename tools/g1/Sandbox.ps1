@@ -104,6 +104,7 @@ if ($Action -eq 'Gate') {
 if ((Test-Path $stateFile) -and !(Test-Path "$homeDir/sandbox.ready")) {throw 'Existing stack is not a verified G103 installation'}
 $fresh=!(Test-Path $stateFile)
 if ($Action -eq 'Init') {
+    if ($instance.Name -and (Test-Path $stateFile)) {throw 'Use Start for an existing instance'}
     & dotnet build src/ZhonTai.sln -c Release -m:1 -nodeReuse:false --tl:off
     if ($LASTEXITCODE) {throw 'Build failed'}
     if (!(Test-Path $stateFile)) {
@@ -251,7 +252,7 @@ if ($Action -eq 'Browser') {
     }
     return
 }
-$env:HWJY_G1_BROWSER=$null
+if ($env:HWJY_G1_BROWSER -cne 'isolated-lab' -or !$instance.Name) { $env:HWJY_G1_BROWSER=$null }
 Start-LocalComponent Api
 Start-LocalComponent Web
 Start-SandboxWorker

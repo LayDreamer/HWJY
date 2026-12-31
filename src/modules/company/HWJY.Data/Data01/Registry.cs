@@ -118,6 +118,14 @@ public sealed partial class Governance(LocalData data, CaptureScope? capture=nul
                     Need(c.Rules is {Length:>0 and <=200} && c.Rules.All(x=>x!=null),"BatchSize");
                     ids=c.Rules!.Select(x=>Submit(db,s,x)).ToArray();
                     break;
+                case "Withdraw":
+                    previous=Entries(db,s).SingleOrDefault(x=>x.Id==c.Id)??throw new Reject("NotFound");
+                    Need(previous.Maker==s.Actor && previous.State=="Pending","State");
+                    Need(db.Write("""
+                        UPDATE mdm_d01_rule SET state='Withdrawn' WHERE tenant=@p0 AND org=@p1
+                        AND id=@p2 AND maker=@p3 AND state='Pending' AND reviewer IS NULL
+                        """,s.Tenant,s.Org,c.Id,s.Actor)==1,"State");
+                    break;
                 case "Approve": case "Return": case "Expire":
                     var all=Entries(db,s);
                     var current=all.SingleOrDefault(x=>x.Id==c.Id)??throw new Reject("NotFound");

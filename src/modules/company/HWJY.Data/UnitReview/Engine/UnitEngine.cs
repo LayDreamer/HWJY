@@ -44,6 +44,16 @@ internal static class UnitEngine
 
     internal static UnitResult Compare(UnitFact fact, UnitPublication publication)
     {
+        var result = ConvertLine(fact, publication);
+        if (result.StandardQuantity == null || fact.DocumentType == "Sale") return result;
+        var rows = publication.Facts.Where(x => SameSource(fact, x)).ToArray();
+        return ValidAdjustment(fact, rows, publication, result) ? result :
+            result with { Reason = "InvalidAdjustment", StandardQuantity = null, StandardUnit = null };
+    }
+
+    // Resolve one immutable physical line as of occurrence. Never traverse adjustment links here.
+    private static UnitResult ConvertLine(UnitFact fact, UnitPublication publication)
+    {
         MappingRow? map = null;
         UnitRule? rule = null;
         UnitResult Pending(string reason, bool canSupplement = false) =>
@@ -125,9 +135,6 @@ internal static class UnitEngine
         if (!InRange(standard)) return Pending("QuantityRange");
         if (!ExactScale(standard) || (rule.StandardUnit == "瓶" && decimal.Truncate(standard) != standard))
             return Pending("RoundingPending");
-        if (fact.DocumentType != "Sale" &&
-            !ValidAdjustment(fact, rows, publication, map.UnifiedId, rule.StandardUnit, standard))
-            return Pending("InvalidAdjustment");
         return new(map.UnifiedId, map.Revision, rule.Version, standard, rule.StandardUnit, null, false, rule);
     }
 
@@ -149,7 +156,7 @@ internal static class UnitEngine
         x.Company == y.Company && x.SourceVersion == y.SourceVersion;
 
     private static bool ValidAdjustment(UnitFact fact, UnitFact[] rows, UnitPublication publication,
-        string productId, string standardUnit, decimal standard)
+        UnitResult current)
     {
         if (fact.Quantity >= 0m || string.IsNullOrWhiteSpace(fact.OriginalLine)) return false;
         var source = rows.Where(x => x.SourceKey == fact.OriginalLine).ToArray();
@@ -161,19 +168,25 @@ internal static class UnitEngine
 
         // A source key may have been remapped since the sale. Validate the original sale
         // against its own effective version without publishing any revision to it.
-        var booked = Compare(original, publication);
-        if (booked.ProductId != productId || booked.StandardUnit != standardUnit ||
-            booked.StandardQuantity is not { } quantity || -standard > quantity ||
-            (fact.DocumentType == "Reversal" && -standard != quantity)) return false;
-        var remaining = original.Quantity.Value;
-        foreach (var adjustment in rows.Where(x => x.OriginalLine == fact.OriginalLine))
+        var booked = ConvertLine(original, publication);
+        if (booked.ProductId != current.ProductId || booked.StandardUnit != current.StandardUnit ||
+            booked.StandardQuantity is not { } remaining || original.OriginalLine != null) return false;
+
+        // All-or-pending for an ambiguous group. Every debit is negative and bounded by
+        // the remaining sale, so neither summation order nor decimal overflow can alter it.
+        var debits = rows.Where(x => x.OriginalLine == original.SourceKey).ToArray();
+        foreach (var debit in debits)
         {
-            if (adjustment.DocumentType is not ("Reversal" or "Return") ||
-                adjustment.Quantity is not { } amount || amount >= 0m || !InRange(amount) ||
-                !ExactScale(amount) || (adjustment.DocumentType == "Reversal" && amount != -original.Quantity.Value))
-                return false;
-            remaining += amount;
-            if (remaining < 0m) return false;
+            if (debit.DocumentType is not ("Return" or "Reversal") || debit.Quantity is not < 0m ||
+                debit.OccurredAt < original.OccurredAt || debit.BatchId != original.BatchId ||
+                debit.ProductKey != original.ProductKey || debit.ProductCode != original.ProductCode ||
+                debit.Spec != original.Spec || debit.Unit != original.Unit) return false;
+            var converted = debit == fact ? current : ConvertLine(debit, publication);
+            if (converted.ProductId != booked.ProductId || converted.StandardUnit != booked.StandardUnit ||
+                converted.StandardQuantity is not { } delta || delta >= 0 || -delta > remaining) return false;
+            if (debit.DocumentType == "Reversal" && (debits.Length != 1 ||
+                debit.Quantity != -original.Quantity || -delta != remaining)) return false;
+            remaining += delta;
         }
         return true;
     }

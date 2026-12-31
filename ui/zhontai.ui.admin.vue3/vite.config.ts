@@ -24,7 +24,7 @@ const viteConfig = defineConfig(({ mode, command }: ConfigEnv) => {
   const localCollection = command === 'serve' && mode === 'development' && (stack === 'demo' || stack === 'lab')
 
   return {
-    ...(localCollection && { cacheDir: `node_modules/.vite-g1-${stack}` }),
+    ...(localCollection && { cacheDir: `node_modules/.vite-g1-${stack}${process.env.HWJY_G1_ACCEPT_SLOT === 'parallel' ? '-parallel' : ''}` }),
     plugins: [
       vue(),
       runtimeConfigPlugin(env.VITE_API_URL),

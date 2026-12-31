@@ -269,6 +269,14 @@ var host = new HostApp(new HostAppOptions
         if (localCollection != null)
         {
             var port = localCollection.ApiPort;
+            // Only the explicit R1 parallel mock can override its legacy listener.
+            if (Environment.GetEnvironmentVariable("HWJY_G1_ACCEPT_SLOT") == "parallel")
+            {
+                if (!localCollection.Local || Environment.GetEnvironmentVariable("HWJY_G1_LOCAL") != "lab" || port != 18502 ||
+                    !int.TryParse(Environment.GetEnvironmentVariable("HWJY_G1_API_PORT"), out port) ||
+                    port != 18522)
+                    throw new InvalidOperationException("G1.ParallelEndpoint");
+            }
             builder.Configuration["Kestrel:Endpoints:Default:Url"] = $"http://127.0.0.1:{port}";
             builder.Configuration["Kestrel:Endpoints:Grpc:Url"] = $"http://127.0.0.1:{port + 1}";
         }

@@ -45,6 +45,13 @@ internal static partial class Lab
         Console.WriteLine("REVIEW " + JsonSerializer.Serialize(review));
         Check(review.StopReceipt != null && !review.CanIssue && review.Differences.Length == 1 &&
             review.PendingWinnerIds.Length == 3, "Custody");
+        var before=Handover.Trace(p,history,"Winner","2");
+        var after=Handover.Trace(p,final,"Winner","2");
+        Check(before.Observation!=after.Observation && after.Run==long.Parse(review.Final) &&
+            Handover.Evaluate(input).StopReceipt==review.StopReceipt,"SealedHistory");
+        Reject(()=>Handover.Evaluate(input with {Proofs=[..input.Proofs,input.Proofs[0]]}),"ProofSet");
+        Reject(()=>Handover.Trace(p,final,"Winner","unknown"),"MissingObservation");
+        Pass("Data02 archive historical correction traced; duplicate stop proof rejected; repeat receipt stable");
         Check(Handover.Evaluate(input with { Proofs = [] }).StopReceipt == null, "Prerequisites");
         Reject(() => Handover.Evaluate(input with { Final = history }), "Lineage");
         Reject(() => Handover.Evaluate(input with { Plan = p with { Revision = 2 } }), "ArchiveDigest");

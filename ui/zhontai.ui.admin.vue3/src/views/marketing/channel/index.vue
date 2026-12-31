@@ -64,6 +64,12 @@
             <el-alert v-if="trace" :title="trace" type="info" />
             <el-table :data="adoptions" empty-text="输入发布批次，核对标准商品与历史单位">
               <el-table-column prop="batch" label="批次" />
+              <el-table-column type="expand">
+                <template #default="{ row }">
+                  <p>原始版本 {{ row.originalVersion }} · 来源键 {{ row.sourceKey }} · 页起点 {{ row.after }}</p>
+                  <p>页证明 {{ row.proof || '旧批待核' }}</p><p>发布摘要 {{ row.digest }}</p><p>采用记录 {{ row.origin }}</p>
+                </template>
+              </el-table-column>
               <el-table-column prop="row" label="来源行" />
               <el-table-column prop="standard" label="标准商品" />
               <el-table-column prop="mapping" label="映射版" />
@@ -76,8 +82,9 @@
           <el-tab-pane v-if="can('integration') && scope?.duty === 'owner'" label="权益联核" name="link">
             <el-alert type="info" title="隔离试算 · 仅登记待核明细，不扣减积分或返利" :closable="false" />
             <div class="bar">
+              <el-input v-model="saleLine" placeholder="多行销售填原行号" @input="review = undefined" />
               <el-input v-model="sale" placeholder="销售原单号" @input="review = undefined" />
-              <el-button type="primary" :loading="busy" :disabled="!sale" @click="reconcile">核对退货</el-button>
+              <el-button type="primary" :loading="busy" :disabled="!sale" @click="reconcile(1)">核对退货</el-button>
             </div>
             <el-descriptions v-if="review" title="原单与退货" :column="3" border>
               <el-descriptions-item label="销售单">{{ review.sale }}</el-descriptions-item>
@@ -86,13 +93,26 @@
               <el-descriptions-item label="售出">{{ review.trial.sold }} 瓶</el-descriptions-item>
               <el-descriptions-item label="已退">{{ review.trial.returned }} 瓶</el-descriptions-item>
               <el-descriptions-item label="净售">{{ review.trial.remaining }} 瓶</el-descriptions-item>
-              <el-descriptions-item label="原积分">{{ review.trial.originalPoints }}</el-descriptions-item>
-              <el-descriptions-item label="待核积分">{{ review.trial.pointsNumerator }} / {{ review.trial.denominator }}</el-descriptions-item>
+              <el-descriptions-item label="原积分">{{ review.trial.state === 'MissingBasis' ? '待补依据' : review.trial.originalPoints }}</el-descriptions-item>
+              <el-descriptions-item label="待核积分">{{ review.trial.state === 'MissingBasis' ? '待补依据' : review.trial.pointsNumerator + ' / ' + review.trial.denominator }}</el-descriptions-item>
               <el-descriptions-item label="已扣积分">{{ review.actualPointsDebit }}</el-descriptions-item>
-              <el-descriptions-item label="待核返利（分）">{{ review.trial.rebateNumerator }} / {{ review.trial.denominator }}</el-descriptions-item>
+              <el-descriptions-item label="待核返利（分）">{{ review.trial.state === 'MissingBasis' ? '待补依据' : review.trial.rebateNumerator + ' / ' + review.trial.denominator }}</el-descriptions-item>
               <el-descriptions-item label="按单 / 按瓶">{{ review.byOrder }} / {{ review.byPhysical }}</el-descriptions-item>
-              <el-descriptions-item label="状态">{{ review.trial.state === 'BalanceReview' ? '余额差异' : '冻结待核' }}</el-descriptions-item>
+              <el-descriptions-item label="状态">{{ reviewLabel(review.trial.state) }}</el-descriptions-item>
             </el-descriptions>
+            <template v-if="review">
+              <el-table :data="review.rights" empty-text="原行暂无参与记录">
+                <el-table-column prop="campaign" label="活动编号" />
+                <el-table-column prop="version" label="参与版本" />
+                <el-table-column prop="entry" label="参与回执" show-overflow-tooltip />
+                <el-table-column prop="physical" label="实物摘要" show-overflow-tooltip />
+                <el-table-column prop="outcome" label="抽奖结果" />
+                <el-table-column prop="state" label="权益状态" />
+                <el-table-column label="核对意见" min-width="190"><template #default="{ row }">{{ reviewLabel(row.reason) }}</template></el-table-column>
+              </el-table>
+              <el-button :disabled="busy || reviewPage === 1" @click="reconcile(reviewPage - 1)">上一页</el-button>
+              <el-button :disabled="busy || !review.more" @click="reconcile(reviewPage + 1)">下一页</el-button>
+            </template>
           </el-tab-pane>
         </el-tabs>
         <div v-if="tab !== 'orders' && tab !== 'party' && tab !== 'link' && tab !== 'feed'" class="bar">
@@ -180,6 +200,21 @@
         </template>
         <template v-if="tab === 'events'">
           <div class="bar"><el-input v-model="filter" placeholder="单号或渠道编码" /><el-button @click="search">查询流水</el-button></div>
+          <template v-if="can('orders') && can('note') && (scope?.duty === 'owner' || scope?.duty === 'region')">
+            <p>期初差异复核 · 以核准实盘为准，复核后不重复调整库存。</p>
+            <div class="bar">
+              <el-input v-model="original" :placeholder="scope.duty === 'owner' ? '期初事件号' : '调整申请单号'" />
+              <el-input v-model="varianceProof" placeholder="差异凭据 TEST-REF-01" />
+              <template v-if="scope.duty === 'owner'">
+                <el-button :disabled="busy" @click="variance('request', '盘盈')">登记盘盈</el-button>
+                <el-button :disabled="busy" @click="variance('request', '盘亏')">登记盘亏</el-button>
+              </template>
+              <template v-else>
+                <el-button :disabled="busy" @click="variance('approve', '复核一致')">复核一致</el-button>
+                <el-button :disabled="busy" @click="variance('reject', '依据不足')">依据不足，退回</el-button>
+              </template>
+            </div>
+          </template>
           <el-table :data="data?.events">
             <el-table-column prop="utc" label="UTC 时间" width="245" />
             <el-table-column label="业务"
@@ -234,6 +269,7 @@
   </div>
 </template>
 <script setup lang="ts" name="marketingChannel">
+import { reviewLabel } from './mkt04'
 import { ref, computed, watch, onMounted, onBeforeUnmount, onDeactivated } from 'vue'
 import { ElMessage } from 'element-plus'
 import { channel, type Party, type Adoption, type Review, type Entry, type Results, type Recognition, type Scope } from '/@/api/channel'
@@ -372,17 +408,19 @@ function inspectRow(v: Version, sequence: number) {
     if (selected.value?.batch === v.key.batch) trace.value = r.sourceKey + ' · ' + r.evidenceHash
   })
 }
-const sale = ref('')
+const sale = ref(''), saleLine = ref(''), reviewPage = ref(1)
 const review = ref<Review>()
-function reconcile() {
-  const b = { identity: 'manager', subject: scope.value!.subjectId, expectedOrgId: org(), sale: sale.value, action: { op: 'returns' as const } }
+function reconcile(page: number) {
+  const b = { identity: 'manager', subject: scope.value!.subjectId, expectedOrgId: org(), sale: sale.value, line: saleLine.value, page, action: { op: 'returns' as const } }
   run(() => channel('execute', b, key('execute', b)), (r) => {
-    if (sale.value === r.sale) review.value = r
+    if (sale.value === b.sale && saleLine.value === b.line) { review.value = r; reviewPage.value = page }
   })
 }
 function discard() {
   batch.value = ''
   clearBatch()
+  original.value = varianceProof.value = ''
+  saleLine.value = ''
   sale.value = ''
   review.value = undefined
   session.reset()
@@ -480,6 +518,14 @@ function identify() {
     () => channel('trace', scanBody()),
     (r) => (recognized.value = r)
   )
+}
+const original = ref(''), varianceProof = ref('')
+function variance(action: string, conclusion: string) {
+  const b = {
+    scan: { expectedOrgId: org(), taskId: task.value, alias: '', unit: '瓶', source: 'A05' },
+    evidence: varianceProof.value, reason: conclusion, variance: { action, original: original.value },
+  }
+  run(() => channel('note', b, key('note', b)), saved)
 }
 function note() {
   const b = { scan: scanBody(), reason: reason.value, evidence: evidence.value }

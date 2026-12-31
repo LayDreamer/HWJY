@@ -454,6 +454,11 @@ public partial class AuthService : BaseService, IAuthService, IAuthClientService
                 .Where(a => a.Type == PermissionType.Group || (a.Type == PermissionType.Menu && a.View.Enabled == true))
                 .ToListAsync(a => new AuthUserMenuOutput { ViewPath = a.View.Path });
 
+            if (await LocalDemoAccess(platform))
+            {
+                menuList.AddRange(LocalDemoMenus());
+                _httpContextAccessor.HttpContext.Response.Headers["X-Hwjy-Local-Access"] = "synthetic-v1";
+            }
             return menuList.Where(m => VisibleTrialMenu(m.Id)).DistinctBy(a => a.Id).OrderBy(a => a.ParentId).ThenBy(a => a.Sort).ToList();
 
         }
@@ -519,6 +524,8 @@ public partial class AuthService : BaseService, IAuthService, IAuthClientService
 
             //用户权限点
             authGetUserPermissionsOutput.Permissions = (await dotSelect.Where(a => a.Enabled == true).ToListAsync(a => a.Code)).Where(VisibleTrialPermission).ToList();
+            if (await LocalDemoAccess(platform))
+                authGetUserPermissionsOutput.Permissions.AddRange(LocalDemoButtons());
 
             return authGetUserPermissionsOutput;
         }
@@ -592,10 +599,12 @@ public partial class AuthService : BaseService, IAuthService, IAuthClientService
                 .ToListAsync(a => new AuthUserMenuOutput { ViewPath = a.View.Path });
 
             //用户菜单
+            if (await LocalDemoAccess(AdminConsts.WebName)) menuList.AddRange(LocalDemoMenus());
             authGetUserInfoOutput.Menus = menuList.Where(m => VisibleTrialMenu(m.Id)).DistinctBy(a => a.Id).OrderBy(a => a.ParentId).ThenBy(a => a.Sort).ToList();
 
             //用户权限点
             authGetUserInfoOutput.Permissions = (await dotSelect.Where(a => a.Enabled == true).ToListAsync(a => a.Code)).Where(VisibleTrialPermission).ToList();
+            if (await LocalDemoAccess(AdminConsts.WebName)) authGetUserInfoOutput.Permissions.AddRange(LocalDemoButtons());
 
             return authGetUserInfoOutput;
         }

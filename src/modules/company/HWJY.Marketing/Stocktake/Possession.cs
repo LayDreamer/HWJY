@@ -21,7 +21,7 @@ internal sealed partial class ChannelStore
         };
     }
 
-    private Change Apply(Sheet t,Movement m)
+    private Change Apply(Sheet t,Movement m,StandardCheck? standard)
     {
         if(t.ApprovedVersion!=m.Version || t.BatchKey==null || t.Status!="approved" ||
             t.Approved is not >0 || t.Count?.Coded!=t.Approved || !t.Compare().Eligible ||
@@ -46,6 +46,7 @@ internal sealed partial class ChannelStore
                 throw Invalid("仅允许直接上下级交接");
         }
         else if(m.Peer!="") throw Invalid("请清空对方渠道");
+        if(standard!=null && m.Kind!="return") throw Invalid("仅退货可核对原单标准量");
         if(m.Kind=="opening")
         {
             if(Restricted || m.RefDoc!="" || m.Aliases.Length!=0 || t.Plan.Category!="channel"+party.Tier ||
@@ -66,6 +67,7 @@ internal sealed partial class ChannelStore
         var ids=m.Aliases.SelectMany(alias=>Identify(t,alias,alias?.StartsWith("BOX-",StringComparison.Ordinal)==true?
             "箱":alias?.StartsWith("PACK-",StringComparison.Ordinal)==true?"盒":"瓶")).ToArray();
         if(ids.Distinct().Count()!=ids.Length) throw Conflict("实物重复或箱瓶重叠");
+        if(m.Kind=="return" && t.Plan.Dealer!=null) ValidateReturn(t,m,ids,standard);
         var change=Deltas(m.Kind,ids);
         foreach(var id in ids.Order(StringComparer.Ordinal))
         {

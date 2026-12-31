@@ -123,7 +123,7 @@ public sealed partial class Governance
         var all=Entries(db,s).Where(x=>x.State=="Approved" && x.Rule.ObjectType==b.Type).ToArray();
         var local=all.Where(x=>x.Rule.Instance==b.Instance && x.Rule.Source==b.Source).ToArray();
         var dup=b.Lines.GroupBy(x=>x.Row).Where(x=>x.Count()>1).Select(x=>x.Key).ToHashSet();
-        var facts=b.Lines.Select(l=>new UnitFact(s.Tenant,s.Org,b.Instance,s.Tenant,l.Row,l.Code,l.Code,l.Spec,
+        var facts=b.Lines.Select(l=>new UnitFact(s.Tenant,l.Org,b.Instance,s.Tenant,l.Row,l.Code,l.Code,l.Spec,
             b.Id.ToString(),l.At,b.Published,l.Quantity,l.Unit,l.Status,b.Digest,b.Version,l.Key,l.Original)).ToArray();
         var n=0;
         foreach(var line in b.Lines)
@@ -170,24 +170,28 @@ public sealed partial class Governance
                     {
                         var original=facts.Where(x=>x.SourceKey==line.Original && x.DocumentType=="Sale").ToArray();
                         Need(original.Length==1 && original[0].OccurredAt!=null && original[0].OccurredAt<=line.At,"InvalidAdjustment");
-                        basis=original[0].OccurredAt!.Value.UtcDateTime;
+                        // A reversal undoes the original booking. A return has its own business instant.
+                        if(line.Status=="Reversal") basis=original[0].OccurredAt!.Value.UtcDateTime;
                         Need(map.Active(basis),"AdjustmentMapping");
                     }
                     var rules=all.Where(x=>x.Rule.Kind=="Unit" && x.Rule.Target==m.Target && x.Rule.Spec==line.Spec
                         && x.Rule.Unit==line.Unit && x.Active(basis)).ToArray();
                     Need(rules.Length==1,rules.Length==0?"MissingUnit":"UnitConflict");
                     unit=rules[0];
-                    var u=unit.Rule;
                     string Format(string time)=>Time(time).ToString(UnitEngine.MappingTimeFormat,CultureInfo.InvariantCulture);
-                    var mapping=new UnitMapping(s.Tenant,s.Org,b.Instance,s.Tenant,m.Code,m.Code,line.Spec,
-                        new MappingRow(b.Source,line.Key,m.Target,map.Revision!,Format(m.From),Format(m.Until),
-                        map.Reviewer!,m.Basis,b.Version,line.Row));
-                    var rule=new UnitRule(s.Tenant,s.Org,m.Target,fact.BatchId,u.Spec,u.Unit,u.Code,u.Numerator/u.Denominator,
-                        Time(u.From),Time(u.Until),unit.Revision!,u.Basis,true,b.Instance);
-                    // Use original sale instant for adjustments while preserving the observed business time in the ledger.
+                    var mappings=local.Where(x=>x.Rule.Kind=="Mapping" && x.Rule.Key==line.Key)
+                        .Select(x=>new UnitMapping(s.Tenant,s.Org,b.Instance,s.Tenant,x.Rule.Code,x.Rule.Code,
+                            string.IsNullOrEmpty(x.Rule.Spec)?line.Spec:x.Rule.Spec,
+                            new MappingRow(b.Source,line.Key,x.Rule.Target,x.Revision!,Format(x.Rule.From),Format(x.Rule.Until),
+                                x.Reviewer!,x.Rule.Basis,b.Version,line.Row))).ToArray();
+                    var history=all.Where(x=>x.Rule.Kind=="Unit" && x.Rule.Target==m.Target &&
+                        x.Rule.Spec==line.Spec && x.Rule.Unit==line.Unit)
+                        .Select(x=>new UnitRule(s.Tenant,s.Org,m.Target,fact.BatchId,x.Rule.Spec,x.Rule.Unit,x.Rule.Code,
+                            x.Rule.Numerator/x.Rule.Denominator,Time(x.Rule.From),Time(x.Rule.Until),
+                            x.Revision!,x.Rule.Basis,true,b.Instance)).ToArray();
                     var effective=fact with {OccurredAt=basis};
                     var rows=line.Status=="Sale"?new[]{effective}:facts.Select(x=>x==fact?effective:x).ToArray();
-                    var result=UnitEngine.Compare(effective,new(rows,[mapping],[rule]));
+                    var result=UnitEngine.Compare(effective,new(rows,mappings,history));
                     if(result.Reason!=null) throw new Reject(result.Reason);
                     quantity=result.StandardQuantity;
                 }

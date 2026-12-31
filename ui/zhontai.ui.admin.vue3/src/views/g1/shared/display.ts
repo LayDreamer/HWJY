@@ -73,3 +73,14 @@ export function exportGuard(round: string, total: number, stamp?: string | null)
     return seen.size === total
   }
 }
+
+export function freezeQuery<T extends { round: string }>(input: T, round: string, stamp: string) {
+  if (!round || !stamp || (input.round && input.round !== round)) throw Error('revision')
+  const query = Object.freeze({ ...input, round })
+  const identity = JSON.stringify(query)
+  return Object.freeze({
+    query,
+    stamp,
+    matches: (current: T, revision?: string | null) => revision === stamp && JSON.stringify(current) === identity,
+  })
+}

@@ -21,8 +21,11 @@
           <el-table-column prop="sequence" label="序号" width="85" />
           <el-table-column prop="object" label="来源对象" min-width="130" />
           <el-table-column prop="fact.sourceKey" label="原始键" show-overflow-tooltip />
+          <el-table-column prop="fact.code" label="商品原码" show-overflow-tooltip />
           <el-table-column prop="fact.standard" label="标准对象" />
           <el-table-column prop="fact.mapping" label="映射版本" />
+          <el-table-column label="标准数量" min-width="110"><template #default="{ row }">{{ row.fact.quantity ?? '—' }} {{ row.fact.unit }}</template></el-table-column>
+          <el-table-column prop="fact.unitVersion" label="换算版本" />
           <el-table-column label="采用结果"><template #default="{ row }">{{ labels[row.decision] || '待回执' }}</template></el-table-column>
           <el-table-column label="处理原因" min-width="165"><template #default="{ row }">{{ row.reason || row.fact.reason || '—' }}</template></el-table-column>
           <el-table-column label="核对"><template #default="{ row }">
@@ -81,6 +84,9 @@ async function refresh(after = 0, step = false) {
       const [page, decisions] = await Promise.all([props.api.read(v, after, size), props.api.results(v, after, size)])
       if (serial !== request) return
       const bySequence = new Map(decisions.map(d => [d.sequence, d]))
+      if (page.items.length !== Math.min(size, v.total - after) || page.items.some((item, i) => item.sequence !== after + i + 1) ||
+        decisions.length !== bySequence.size || decisions.some((d, i) => d.sequence !== after + i + 1 || d.sequence > after + page.items.length))
+        throw Error('分页或回执异常')
       rows.value = page.items.map(line => ({ ...line, ...bySequence.get(line.sequence) }))
     }
     status.value = current

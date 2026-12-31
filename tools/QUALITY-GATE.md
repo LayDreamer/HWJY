@@ -94,7 +94,7 @@ pwsh -NoProfile -File tools/test-mysql-isolation.ps1 -MySqlBinaryDirectory 'D:/t
 
 ## CI
 
-`.github/workflows/quality-gate.yml` 响应 PR、`main/master/dev` 推送、`v*` 标签推送、手动触发及每日定时任务（北京时间 02:23）。在 `windows-latest` 报告现有必需检查 **Full Quality Gate**，实际执行范围以运行摘要为准。定时、版本标签和手动运行均执行 Full 和依赖审计。推送标签触发的是检查，发布前应确认检查通过。
+`.github/workflows/quality-gate.yml` 响应 PR、`main/master/dev/develop` 推送、`v*` 标签推送、手动触发及每日定时任务（北京时间 02:23）。在 `windows-latest` 报告现有必需检查 **Full Quality Gate**，实际执行范围以运行摘要为准。定时、版本标签和手动运行均执行 Full 和依赖审计。推送标签触发的是检查，发布前应确认检查通过。
 
 | 模式 | 适用条件 | 实际检查 |
 | --- | --- | --- |

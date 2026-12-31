@@ -46,6 +46,7 @@ internal sealed partial class Session
                 """,member,offset):[],
             entries=privateRead?Table("""
                 SELECT e.id,CAST(e.campaign AS CHAR) campaign,e.revision version,e.member,e.business_day day,e.grade,e.outcome,
+                  IF(@p2,NULL,e.order_no) sale,IF(@p2,NULL,e.physical) physical,
                   r.kind,r.state,r.cents,r.claimed,IF(@p2,r.voucher,NULL) voucher,IF(@p2,NULL,e.evidence) evidence,
                   v.Config->>'$.ClaimEnd' claimEnd,v.Config->>'$.RedeemEnd' redeemEnd
                 FROM mkt02_entry e LEFT JOIN mkt02_reward r ON r.id=e.id

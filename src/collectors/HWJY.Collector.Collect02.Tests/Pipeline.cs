@@ -33,6 +33,7 @@ internal static partial class Lab
     }
     static async Task<int> Main(string[] args)
     {
+        if(args is ["segment-agent"]) return await Agent();
         if(args is not ["pipeline"] || !Env("SRC_HOST").StartsWith("hwjy-c02-") || !Env("ODS_HOST").StartsWith("hwjy-c02-")) return 2;
         try
         {
@@ -47,6 +48,11 @@ internal static partial class Lab
             var p=Profile(src,true);
             p.Scope["Product"]=new(1,25000);
             Setup(ods,main,p);
+            Exec(main,FileSql("20261231.902.up"));
+            Periods(main);
+            Exec(main,FileSql("20261231.902.down"));
+            Exec(main,FileSql("20261231.902.up"));
+            Pass("Data02 period up/down/up");
             var runtime=new Runtime(p);
             using var data=new LocalData(runtime);
             using(var stage=Stage())
@@ -85,6 +91,10 @@ internal static partial class Lab
                 Pass($"offline {a.Source} published={n} governed={n} pending={n} replayAdded=0");
             }
             Seed(src);
+            Exec(src,"""
+                UPDATE Product SET spec='B12' WHERE id=1;
+                UPDATE Sheet SET type='DATA02_TEST',sorder='D02-1',status='finish',unit='箱',io_time='2026-01-01' WHERE id=1;
+                """);
             var feed=new BatchFeed(data,Principal());
             var k=new FeedKey("Nanda",p.Instance,1,"1","catalog");
             Access(main,k,"71");
@@ -97,12 +107,7 @@ internal static partial class Lab
             var id=RuleId(item);
             Denied(()=>Change(maker,new("Approve",id,"approval")),"FourEyes");
             Change(reviewer,new("Approve",id,"approval"));
-            var map=RuleId(item with {Kind="Mapping",Key="1",Code="S1"});
-            Change(reviewer,new("Approve",map,"approval"));
-            Products(main,data);
-            var unit=RuleId(item with {Kind="Unit",Spec="B12",Unit="箱",Code="瓶",Numerator=12});
-            Change(reviewer,new("Approve",unit,"approval"));
-            Vouchers(src,main,data,p.Instance);
+            string map="";
             var dispatch=new SegmentDispatch(data);
             var session=new SegmentSession(()=>Open(true),Stage);
             Exec(main,"INSERT INTO int_nd_task(org_id,alias_name,kind,state,period_sec,due_at,actor) VALUES(71,'Nanda','segment','Queued',0,UTC_TIMESTAMP(6),5)");
@@ -166,6 +171,13 @@ internal static partial class Lab
                             throw new IOException();
                         }
                     }
+                    if(total==199)
+                    {
+                        receipt=await Independent(key,round,p,roster,permit,pulse,token);
+                        var again=await session.Run(key,round,p,roster,_=>throw new Exception("permit twice"),_=>{},token);
+                        Check(again.Reconciled && again.Digest==receipt.Digest,"agent replay");
+                        return;
+                    }
                     receipt=await session.Run(key,round,p,roster,permit,x=>{
                         reused=Math.Max(reused,x.Reused);
                         if(x.Page==1) pulse();
@@ -186,6 +198,34 @@ internal static partial class Lab
                 k=k with {Batch=batch.ToString()};
                 timer.Restart();
                 FeedProgress state=feed.Step(k);
+                if(total==199)
+                {
+                    var before=state.Version;
+                    var missing=feed.Read(before,0).Items.Single(x=>x.Object=="Product" && x.Fact.SourceKey=="1");
+                    Check(missing.Fact.Reason=="MissingMapping" && missing.Status=="Pending","missing");
+                    var raw=feed.Trace(before,missing.Sequence);
+                    map=RuleId(item with {Kind="Mapping",Key="1",Code="S1"});
+                    Denied(()=>Change(maker,new("Approve",map,"approval")),"FourEyes");
+                    Change(reviewer,new("Approve",map,"approval"));
+                    Products(main,data);
+                    var unit=RuleId(item with {Kind="Unit",Spec="B12",Unit="箱",Code="瓶",Numerator=12});
+                    Change(reviewer,new("Approve",unit,"approval"));
+                    Denied(()=>feed.Read(before,0),"StaleOrMissing");
+                    state=feed.Step(k);
+                    IBatchFeed consumption=feed;
+                    var page=consumption.Read(state.Version,0);
+                    var approved=page.Items.Single(x=>x.Sequence==missing.Sequence);
+                    Check(approved.Status=="Ready" && approved.Fact.Standard=="SKU1" &&
+                        before.Digest==state.Version.Digest && before.Revision!=state.Version.Revision &&
+                        consumption.Read(state.Version,0).Proof==page.Proof,"regovern");
+                    Vouchers(src,main,data,p.Instance,state.Version);
+                    var done=consumption.Confirm(page,Decide(page));
+                    var trace=consumption.Trace(state.Version,approved.Sequence);
+                    Check(done==total && trace.Decision=="Adopted" && trace.EvidenceHash==raw.EvidenceHash &&
+                        trace.Mapping!=null && consumption.Status(k).Acknowledged==total,"trace");
+                    state=consumption.Status(k);
+                    Pass($"DATA02 instance={p.Instance} batch={batch} digest={before.Digest} before={before.Revision}:MissingMapping maker=maker reviewer=reviewer application={map} after={state.Version.Revision} seq={approved.Sequence} mapping={trace.Mapping} evidence={trace.EvidenceHash} decision={trace.Decision} ack={done}");
+                }
                 if(total==201)
                 {
                     Denied(()=>feed.Read(state.Version,0),"IncompleteOrStale");
@@ -243,7 +283,16 @@ internal static partial class Lab
                     Pass("rejection trace + missing mapping pending");
                 }
                 Console.WriteLine($"ADOPT total={total} pages={pages} adopted={adopted} pending={pending} rejected={rejected} ms={timer.ElapsedMilliseconds} replayAdded=0 peak={Process.GetCurrentProcess().PeakWorkingSet64}");
-                if(big) Tables(ods,main,batch);
+                if(big)
+                {
+                    Tables(ods,main,batch);
+                    Pass("reasons "+S(main,$"""
+                        SELECT GROUP_CONCAT(CONCAT(why,'=',n) ORDER BY why) FROM
+                         (SELECT COALESCE(l.reason,'Ready') why,COUNT(*) n FROM std_c02_batch b
+                          JOIN std_c02_line l ON l.job=b.id WHERE b.batch={batch} AND b.source='Nanda'
+                          GROUP BY l.reason) t
+                        """));
+                }
             }
             var old=feed.Status(k);
             Change(reviewer,new("Expire",map,"retire",At:DateTime.UtcNow.AddMinutes(1).ToString("yyyy-MM-ddTHH:mm:ssZ")));

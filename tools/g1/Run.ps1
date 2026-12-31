@@ -53,7 +53,7 @@ if (@($env:ASPNETCORE_ENVIRONMENT,$env:DOTNET_ENVIRONMENT) | Where-Object { $_ -
 if (!$EnableLocalMock) { throw 'Explicit -EnableLocalMock required' }
 if ($Schedule -cnotmatch '^[A-Za-z0-9_.-]{1,96}$') { throw 'Invalid schedule key' }
 $environmentBefore=@{}
-foreach ($key in 'ASPNETCORE_ENVIRONMENT','DOTNET_ENVIRONMENT','HWJY_G1_LOCAL','HWJY_G1_ROOT','ADMINCORE_CONFIGCENTER_PATH','VITE_API_URL','VITE_OPEN') {
+foreach ($key in 'ASPNETCORE_ENVIRONMENT','DOTNET_ENVIRONMENT','HWJY_G1_LOCAL','HWJY_G1_ROOT','ADMINCORE_CONFIGCENTER_PATH','VITE_API_URL','VITE_OPEN','HWJY_G1_API_PORT','HWJY_G1_WEB_PORT') {
     $environmentBefore[$key]=[Environment]::GetEnvironmentVariable($key,'Process')
 }
 try {
@@ -62,8 +62,8 @@ try {
         & dotnet build src/ZhonTai.sln -c Release -m:1 -nodeReuse:false --tl:off
         if ($LASTEXITCODE) { throw 'Release build failed' }
         $actions=@()
-        $stackName=if ($Lab) {'lab'} else {'demo'}
-        if (Test-Path -LiteralPath "$PSScriptRoot/../../../Runtime/G1-02/$stackName/instances.json") { $actions+='Resume' }
+        . "$PSScriptRoot/Local.ps1"
+        if (Test-Path -LiteralPath $stateFile) { $actions+='Resume' }
         $actions+=@('Init','Demo','Api','Web')
         foreach ($step in $actions) {
             & $PSCommandPath -Action $step -Lab:$Lab -Schedule $Schedule -Kit $Kit -EnableLocalMock

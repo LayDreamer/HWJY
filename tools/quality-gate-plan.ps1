@@ -70,7 +70,7 @@ function Get-QualityGatePlan {
             $base = [string]$Event.pull_request.base.sha
             $head = [string]$Event.pull_request.head.sha
         } else {
-            if ([string]$Event.ref -cnotmatch '\Arefs/heads/(main|master|dev)\z' -or $Event.deleted -eq $true -or $Event.forced -eq $true) {
+            if ([string]$Event.ref -cnotmatch '\Arefs/heads/(main|master|dev|develop)\z' -or $Event.created -eq $true -or $Event.deleted -eq $true -or $Event.forced -eq $true) {
                 $plan.Reason = 'Only an ordinary push to a supported branch can be classified.'
                 return $plan
             }

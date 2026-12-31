@@ -26,7 +26,7 @@ public partial class NandaService
     [HttpPost]
     public Task<string> ReplayAsync([FromBody] TaskCommand input) => Request((q,_)=>q.Dispatch(input,Key(),true));
     [HttpPost]
-    public Task<string> MaintainAsync([FromBody] MapCommand input) => Request((q,_)=>q.Maintain(input,Key(),false));
+    public Task<string> MaintainAsync([FromBody] MapCommand input) => Request((q,_)=>q.Maintain(input,Key(),false,http.HttpContext!.Request.Headers["X-G1-View"].ToString()));
     [HttpPost]
     public Task<string> ApproveAsync([FromBody] MapCommand input) => Request((q,_)=>q.Maintain(input,Key(),true));
     [HttpPost]
@@ -97,6 +97,12 @@ internal sealed partial class Queries
         if(replay && (input.Action!="replay" || !id.HasValue || db.Number("""
             SELECT COUNT(*) FROM std_projection_applied WHERE projector_id=@p0 AND scope_version_id=@p1 AND subject_key='FULL' AND visible=1
             """,p.Alias,id)!=1)) throw new UnauthorizedAccessException();
+        // Commit serializes every operator transition on the setting row. Use a
+        // locking read here too, so a waiter never checks an earlier snapshot.
+        long PeriodOwner(int seconds) => db.Number("""
+            SELECT id FROM int_nd_task WHERE org_id=@p0 AND alias_name=@p1 AND kind='periodic'
+              AND period_sec=@p2 AND state IN ('Queued','Running','Paused','Cancelling') LIMIT 1 FOR UPDATE
+            """,actor.Org,p.Alias,seconds);
         if(replay || input.Action is "full" or "backfill" or "periodic")
         {
             if(input.Action=="periodic" ? input.Seconds is <30 or >86400 : input.Seconds!=0) throw new ArgumentException();
@@ -104,7 +110,7 @@ internal sealed partial class Queries
             if(db.Number("SELECT enabled FROM int_nd_setting WHERE alias_name=@p0",p.Alias)!=1) throw new InvalidOperationException("G1.Stale");
             if (input.Action=="periodic")
             {
-                long existing=db.Number("SELECT id FROM int_nd_task WHERE org_id=@p0 AND alias_name=@p1 AND kind='periodic' AND period_sec=@p2 AND state IN ('Queued','Running','Paused','Cancelling') LIMIT 1 FOR UPDATE",actor.Org,p.Alias,input.Seconds);
+                long existing=PeriodOwner(input.Seconds);
                 if (existing>0) return existing;
             }
             db.Write("""
@@ -118,6 +124,17 @@ internal sealed partial class Queries
             "pause"=>("Queued","Paused"),"resume"=>("Paused","Queued"),"retry"=>("Failed","Queued"),
             "cancel"=>("Queued,Paused,Failed,Running","Cancelled"),_=>throw new ArgumentException()
         };
+        if(to=="Queued")
+        {
+            var period=db.Number("""
+                SELECT period_sec FROM int_nd_task WHERE org_id=@p0 AND alias_name=@p1 AND id=@p2
+                  AND kind='periodic' FOR UPDATE
+                """,actor.Org,p.Alias,id);
+            if(period>0 && PeriodOwner(checked((int)period)) is var owner && owner!=0 && owner!=id)
+                throw new InvalidOperationException("G1.Conflict");
+            if(db.Number("SELECT enabled FROM int_nd_setting WHERE alias_name=@p0 FOR UPDATE",p.Alias)!=1)
+                throw new InvalidOperationException("G1.Stale");
+        }
         if(db.Write("""
             UPDATE int_nd_task SET state=IF(state='Running','Cancelling',@p3),due_at=UTC_TIMESTAMP(6),last_error=NULL
             WHERE org_id=@p0 AND alias_name=@p1 AND id=@p2 AND FIND_IN_SET(state,@p4)>0
@@ -126,14 +143,14 @@ internal sealed partial class Queries
         return id!.Value;
     });
 
-    internal string Maintain(MapCommand input,Guid request,bool approve) => Commit(approve?"approve":"maintain",input.Source,input,request,(db,p)=>
+    internal string Maintain(MapCommand input,Guid request,bool approve,string? view=null) => Commit(approve?"approve":"maintain",input.Source,input,request,(db,p)=>
     {
         var obj=p.Objects.SingleOrDefault(x=>x.Name==input.Table && x.Name is "Company" or "Product" or "Distributer" or "User" or "Point" or "t_activity_user")
             ?? throw new UnauthorizedAccessException();
         var id=Guard.Id(input.Id);
         var round=Guard.Id(input.Round);
-        if(db.Number("SELECT COUNT(*) FROM v_nd_fact f JOIN std_projection_applied a ON f.scope_version_id=a.scope_version_id AND a.visible=1 AND a.subject_key='FULL' WHERE f.org_id=@p0 AND f.object_id=@p1 AND f.row_id=@p2 AND f.scope_version_id=@p3",
-            actor.Org,obj.Id,id,round)!=1) throw new UnauthorizedAccessException();
+        if(db.Number("SELECT COUNT(*) FROM v_nd_fact f JOIN std_projection_applied a ON f.scope_version_id=a.scope_version_id AND a.visible=1 AND a.subject_key='FULL' AND a.projector_id=@p4 WHERE f.org_id=@p0 AND f.object_id=@p1 AND f.row_id=@p2 AND f.scope_version_id=@p3",
+            actor.Org,obj.Id,id,round,p.Alias)!=1) throw new UnauthorizedAccessException();
         if(!Regex.IsMatch(input.Basis??"","^[A-Za-z0-9_-]{3,80}$") ||
             input.Target!=null && (!input.Target.StartsWith(data.Runtime.TargetPrefix,StringComparison.Ordinal) || !Regex.IsMatch(input.Target,"^[A-Z0-9_-]{1,40}$") || input.Target.Length==data.Runtime.TargetPrefix.Length)) throw new ArgumentException();
         if(input.Decision is "withdraw" or "reject")
@@ -150,6 +167,17 @@ internal sealed partial class Queries
         if(input.Decision!=null) throw new ArgumentException();
         if(!approve)
         {
+            Scope(db,"browse",input.Source);
+            var latest=db.Number("""
+                SELECT scope_version_id FROM std_projection_applied WHERE projector_id=@p0 AND visible=1
+                AND subject_key='FULL' ORDER BY publish_seq DESC LIMIT 1 FOR UPDATE
+                """,p.Alias);
+            var observation=db.Number("""
+                SELECT observation_id FROM v_nd_fact WHERE org_id=@p0 AND object_id=@p1 AND row_id=@p2
+                AND scope_version_id=@p3 AND change_kind NOT IN ('DeletedFlag','Cancelled')
+                """,actor.Org,obj.Id,id,round);
+            if(latest!=round || observation<=0 || view!=$"{ViewRevision(db,p,obj.Id,round)}.{observation}")
+                throw new InvalidOperationException("G1.Stale");
             if(input.Target==null && db.Number("SELECT COUNT(*) FROM mdm_nd_link WHERE org_id=@p0 AND object_id=@p1 AND row_id=@p2 AND slot=1 AND target_code IS NOT NULL",actor.Org,obj.Id,id)==0)
                 throw new InvalidOperationException("G1.Stale");
             db.Write("""

@@ -47,6 +47,8 @@ module.exports=async({root,env})=>{
   await shot('03-issues')
   await btn('详情').click()
   await page.locator('.el-drawer').waitFor()
+  await page.locator('.el-drawer').getByText('退货或冲销待核',{exact:true}).waitFor()
+  await shot('03a-adjustment')
   await page.keyboard.press('Escape')
   await tab('数据对账')
   await shot('04-balance')

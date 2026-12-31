@@ -12,6 +12,11 @@ internal sealed partial class Session
             """,r=>new {Kind=r.GetString(0),State=r.GetString(1),Cents=r.GetInt32(2),Campaign=r.GetInt64(3).ToString(CultureInfo.InvariantCulture),
                 Rev=r.GetInt32(4),Member=r.GetString(5),Voucher=r.IsDBNull(6)?"":r.GetString(6),Request=r.IsDBNull(7)?"":r.GetString(7)},c.Id)
             .SingleOrDefault()??throw new Refusal("Denied");
+        if(terms!=null && c.Op is "claim" or "redeem")
+            Require(Scalar("""
+                SELECT COUNT(*) FROM mkt_link_review h JOIN mkt02_entry e ON h.sale=e.order_no
+                WHERE e.id=@p0 AND JSON_CONTAINS(h.return_lines,JSON_QUOTE(e.physical),'$.Physical') FOR SHARE
+                """,c.Id)=="0","FrozenReview");
         var config=Version(reward.Campaign,reward.Rev);
         var now=Now;
         var state=reward.State;

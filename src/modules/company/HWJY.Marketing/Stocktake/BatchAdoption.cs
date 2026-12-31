@@ -43,8 +43,19 @@ internal sealed class CollectPages(IBatchFeed feed) : IProductPages
     public ProductPage Read(Publication version,int after)
     {
         var p=feed.Read(Version(version),after,200);
+        VerifyProof(p);
         return new(ConvertVersion(p.Version),p.After,p.Next,p.Items.Select(i=>
             new ProductRow(i.Sequence,i.Object,i.Status,i.Fact)).ToArray(),p.Proof);
+    }
+    // Mirror the published Data01 page envelope, never calculate conversion locally.
+    internal static void VerifyProof(FeedPage page)
+    {
+        var v=page.Version;
+        var after=page.After;
+        var items=page.Items;
+        if(items==null || items.Length>200 || items.Any(i=>i?.Fact==null) ||
+           after<0 || page.Next!=after+items.Length || page.Next>v.Total || page.Proof!=Store.Hash(JsonSerializer.Serialize(new {v,after,items},JsonSerializerOptions.Web)))
+            throw new Refusal("FeedProof");
     }
     public int Confirm(ProductPage page,Decision[] decisions)=>feed.Confirm(
         new(Version(page.Version),page.After,page.Next,page.Items.Select(i=>
@@ -97,7 +108,11 @@ internal static class BatchAdoption
         var key=scope.Key(batch);
         var state=feed.Status(key);
         var v=state.Version;
-        if(!state.Complete || state.Governed!=v.Total || v.Key!=key || after<0 || after%200!=0 ||
+        if(state.Acknowledged<0 || state.Acknowledged>v.Total ||
+            state.Acknowledged!=v.Total && state.Acknowledged%200!=0 ||
+            string.IsNullOrWhiteSpace(v.Digest) || string.IsNullOrWhiteSpace(v.Revision) ||
+            (revision!=null || digest!=null) && (revision!=v.Revision || digest!=v.Digest) ||
+            !state.Complete || state.Governed!=v.Total || v.Key!=key || after<0 || after%200!=0 ||
             after>state.Acknowledged || after>=v.Total || after>0 && (revision!=v.Revision || digest!=v.Digest))
             throw new Refusal("FeedCursor");
         var page=feed.Read(v,after);
@@ -107,7 +122,7 @@ internal static class BatchAdoption
         if(feed.Confirm(page,decisions)!=page.Next || !feed.Results(v,after).SequenceEqual(decisions))
             throw new Refusal("AcknowledgementMismatch");
         var current=feed.Status(key);
-        if(current.Version!=v || !current.Complete || current.Acknowledged<page.Next) throw new Refusal("FeedChanged");
+        if(current.Version!=v || !current.Complete || current.Governed!=v.Total || current.Acknowledged>v.Total || current.Acknowledged<Math.Max(state.Acknowledged,page.Next)) throw new Refusal("FeedChanged");
         return page;
     }
 }

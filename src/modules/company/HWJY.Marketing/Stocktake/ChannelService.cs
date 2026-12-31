@@ -89,6 +89,11 @@ public class ChannelService(UnitOfWorkManagerCloud manager, IUserService users, 
         {
             throw ResultOutput.Exception("单号重复或并发冲突，请核对原单并沿用请求号","ST.Busy",409);
         }
+        catch (MySqlException dbError)
+        {
+            Console.Error.WriteLine($"Channel database error {dbError.Number} trace {ctx.TraceIdentifier}");
+            throw ResultOutput.Exception("办理失败，请按追踪号核对","ST.Unavailable",500);
+        }
         catch (Exception) { throw ResultOutput.Exception("办理失败，请按追踪号核对","ST.Unavailable",500); }
     }
 }
@@ -98,6 +103,16 @@ public sealed class StockProjection : ILocalConsumer
     public const string Consumer="channel-stock-v1";
     public string Key=>Consumer;
     public bool Supports(string type,int version)=>type=="ChannelStock" && version==1;
+    internal static bool Matches(StockFact fact,long org,long subject,long task,string doc,string party,string kind,int quantity)
+    {
+        if(org<=0 || subject<=0 || task<=0 || quantity<=0 || fact.OrgId!=org.ToString() ||
+           fact.SubjectId!=subject.ToString() || fact.TaskId!=task.ToString() || fact.Doc!=doc || fact.Party!=party)
+            return false;
+        var unit=ChannelStore.Deltas(kind,["unit"]);
+        return fact.StockDelta==unit.Stock*quantity && fact.TransitDelta==unit.Transit*quantity &&
+            fact.NetSale==unit.Sale*quantity && fact.Opened==unit.Open*quantity;
+    }
+
     public Task ApplyAsync(FreeSql.IUnitOfWork unit,Message message,CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
@@ -107,6 +122,14 @@ public sealed class StockProjection : ILocalConsumer
         if (!ChannelService.Enabled || !Supports(message.EventType,message.Version) ||
             message.BusinessId!=f.Doc || message.AggregateKey!=f.TaskId ||
             message.EventId!="channel-"+Store.Hash(Session.Json(f))) throw new BusinessRejectedException();
+        // A valid envelope alone does not establish which partition owns the stock.
+        // Look up the immutable event, independent of arrival order and current possession.
+        if(!db.Read("""
+            SELECT OrgId,SubjectId,TaskId,Doc,Party,Kind,Qty FROM mkt_ch_event
+            WHERE OrgId=@p0 AND SubjectId=@p1 AND Doc=@p2 AND TaskId=@p3 FOR SHARE
+            """,r=>Matches(f,r.GetInt64(0),r.GetInt64(1),r.GetInt64(2),r.GetString(3),
+                r.GetString(4),r.GetString(5),r.GetInt32(6)),f.OrgId,f.SubjectId,f.Doc,f.TaskId).SingleOrDefault())
+            throw new BusinessRejectedException();
         db.Write("""
             INSERT INTO mkt_ch_fact(EventId,OrgId,SubjectId,TaskId,Doc,Party,StockDelta,TransitDelta,NetSale,Opened,Happened)
             VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10)

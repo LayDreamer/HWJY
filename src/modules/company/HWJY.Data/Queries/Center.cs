@@ -124,6 +124,16 @@ internal sealed partial class Queries
             new(linkTotal,links),counts.Item3,(int)backlog,(int)failed,counts.Item1,counts.Item2,pulse,policy));
     }
 
+    private string ViewRevision(Sql db,SourceProfile p,long oid,long round)
+    {
+        var epoch=SourcePolicy.Revision(db,p,actor.Org);
+        var effect=db.Number("SELECT COALESCE(MAX(e.revision),0) FROM mdm_nd_effect e JOIN mdm_nd_link l ON l.id=e.application WHERE l.org_id=@p0 AND l.object_id=@p1",actor.Org,oid);
+        var rebuild=db.Number("SELECT COUNT(*) FROM int_nd_command WHERE org_id=@p0 AND alias_name=@p1 AND action_name='rebuild'",actor.Org,p.Alias);
+        var setting=db.Number("SELECT version_no FROM int_nd_setting WHERE alias_name=@p0",p.Alias);
+        return Digests.Hash(System.Text.Json.JsonSerializer.Serialize(new {actor.User,actor.Subject,actor.Org,
+            p.Instance,p.Company,p.Alias,oid,round,epoch,effect,rebuild,setting}));
+    }
+
     internal EvidencePage Browse(ScopeFilter filter,bool export=false)
     {
         using var db=data.Main();
@@ -140,10 +150,14 @@ internal sealed partial class Queries
         if(round==0) throw new InvalidOperationException("G1.Missing");
         string Stamp()
         {
-            var epoch=SourcePolicy.Revision(db,p,actor.Org);
-            var effect=db.Number("SELECT COALESCE(MAX(e.revision),0) FROM mdm_nd_effect e JOIN mdm_nd_link l ON l.id=e.application WHERE l.org_id=@p0 AND l.object_id=@p1",actor.Org,obj.Id);
-            var rebuild=db.Number("SELECT COUNT(*) FROM int_nd_command WHERE org_id=@p0 AND alias_name=@p1 AND action_name='rebuild'",actor.Org,p.Alias);
-            return Digests.Hash($"{round}/{obj.Id}/{epoch}/{effect}/{rebuild}/{filter.Historical}");
+            var revision=ViewRevision(db,p,obj.Id,round);
+            var issues=db.Number("""
+                SELECT COALESCE(SUM((q.handled_at IS NOT NULL)+(q.resolved_at IS NOT NULL)),0)
+                FROM dq_issue q JOIN std_nd_slice s ON s.input_id=q.detected_scope_version_id AND s.object_id=q.source_object_id
+                WHERE s.org_id=@p0 AND s.object_id=@p1 AND s.scope_version_id=@p2
+                """,actor.Org,obj.Id,round);
+            return revision+"."+Digests.Hash(System.Text.Json.JsonSerializer.Serialize(new {
+                filter.Keyword,filter.Field,filter.Exceptions,filter.Historical,issues }));
         }
         var stamp=Stamp();
         var field=filter.Field;
@@ -184,7 +198,8 @@ internal sealed partial class Queries
         string? summary=null;
         if(obj.Name=="SheetDetail") summary="码行观察数 "+total+"，各单据单位与状态未统一，不折算出库数量。";
         Scope(db,export?"export":"browse",filter.Source);
-        if(stamp!=Stamp()) throw new InvalidOperationException("G1.Stale");
+        if(export) Scope(db,"browse",p.Alias);
+        if(db.Number("SELECT COUNT(*) FROM std_projection_applied WHERE projector_id=@p0 AND scope_version_id=@p1 AND visible=1 AND subject_key='FULL'",p.Alias,round)!=1 || stamp!=Stamp()) throw new InvalidOperationException("G1.Stale");
         return new(round.ToString(),total,rows,summary,stamp);
     }
 

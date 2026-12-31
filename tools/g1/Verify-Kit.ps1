@@ -1,7 +1,8 @@
 #requires -Version 7.2
 param([string]$Kit = $env:HWJY_G1_KIT)
 $ErrorActionPreference = 'Stop'
-$root = if ($env:HWJY_G1_R2_CLONE -ceq 'isolated') {[IO.Path]::GetFullPath("$PSScriptRoot/../../../Runtime/G103-R2-restore/kit")} elseif ($env:HWJY_G1_LAB_SLOT -ceq 'r1') {[IO.Path]::GetFullPath("$PSScriptRoot/../../../Runtime/G103-R1/kit")} else {[IO.Path]::GetFullPath("$PSScriptRoot/../../../Runtime/G1-02/kit")}
+. "$PSScriptRoot/Instance.ps1"
+$root=Join-Path (Get-G1Instance ($env:HWJY_G1_LAB_SLOT -ceq 'r1')).Root kit
 if(!$Kit){
     $parent=Get-Item -LiteralPath $PSScriptRoot
     while($parent -and !$Kit){

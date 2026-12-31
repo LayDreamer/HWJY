@@ -1,0 +1,8 @@
+openssl_conf = openssl_init
+[openssl_init]
+ssl_conf = ssl_sect
+[ssl_sect]
+system_default = local_mysql
+[local_mysql]
+MinProtocol = TLSv1.2
+CipherString = ECDHE+AESGCM:DHE+AESGCM:@SECLEVEL=2

@@ -15,14 +15,23 @@ public sealed partial class BatchFeed
         "incount","outcount","batchno","io_time","pack_time","start_time","end_time","channel_id","region_id","unpack"];
 
     // These names come only from the reviewed offline Shape definitions. Preserve exact text, including zeros.
-    private static (string Fields,string Reason) FileFields(string source,string name,JsonElement obj)
+    internal static (string Fields,string Reason) FileFields(string source,string name,JsonElement obj)
     {
         var fields=obj.GetProperty("Data");
+        if(source is not ("ETS" or "NC" or "EAS" or "OA") || fields.ValueKind!=JsonValueKind.Object ||
+            obj.GetProperty("Version").GetInt32()<1 || string.IsNullOrWhiteSpace(obj.GetProperty("Id").GetString()))
+            return ("{}","InvalidSourceRow");
         var mapped=new Dictionary<string,string>();
         string reason="PendingReview";
         foreach(var f in fields.EnumerateObject())
         {
             var target=(source,f.Name) switch {
+                ("NC" or "EAS","Currency")=>"currency",
+                ("NC" or "EAS","LocalCurrency")=>"localCurrency",
+                ("NC" or "EAS","HeaderVersion")=>"headerVersion",
+                ("NC" or "EAS","OriginalLine")=>"originalLine",
+                ("NC" or "EAS","Line")=>"line",
+                ("NC" or "EAS","Number")=>"documentNumber",
                 ("NC" or "EAS","Period")=>"period",
                 ("NC" or "EAS","Account")=>"account",
                 ("NC" or "EAS","Amount")=>"originalAmount",
@@ -31,20 +40,34 @@ public sealed partial class BatchFeed
                 ("NC" or "EAS","Voucher")=>"voucherKey",
                 ("NC" or "EAS","Document")=>"documentKey",
                 ("EAS","StockEvidence")=>"stockReference",
-                ("EAS","Quantity")=>"quantity",
-                ("EAS","Unit")=>"unit",
+                ("NC" or "EAS","Quantity")=>"quantity",
+                ("NC" or "EAS","Unit")=>"unit",
                 ("ETS","CorpCode")=>"companyCode",
+                ("ETS","Spec")=>"specification",
+                ("ETS","BatchCode")=>"batchCode",
+                ("ETS","InvCode")=>"inventoryCode",
+                ("ETS","LineCode")=>"lineCode",
+                ("ETS","Product")=>"productKey",
                 ("ETS","SKU")=>"productCode",
                 ("ETS","Parent")=>"parentKey",
                 ("ETS","Child")=>"childKey",
                 ("ETS","Production")=>"productionKey",
+                ("OA","Parent")=>"parentDepartment",
+                ("OA","Kind")=>"assignmentKind",
                 ("OA","Department")=>"departmentKey",
                 ("OA","Position")=>"positionKey",
                 ("OA","Person")=>"personKey",
                 ("OA","Flow")=>"flowKey",
                 _=>null
             };
-            if(target!=null) mapped.Add(target,f.Value.GetString()!);
+            if(target==null) continue;
+            if(f.Value.ValueKind!=JsonValueKind.String) return ("{}","FieldType");
+            var value=f.Value.GetString()!;
+            if(target is "quantity" or "originalAmount" or "localAmount" && value.Length>0 &&
+                (!System.Text.RegularExpressions.Regex.IsMatch(value,@"\A-?[0-9]{1,16}(\.[0-9]{1,8})?\z",
+                    System.Text.RegularExpressions.RegexOptions.CultureInvariant)))
+                return ("{}","InvalidNumber");
+            if(!mapped.TryAdd(target,value)) return ("{}","FieldConflict");
         }
         if(source=="ETS" && name is "Campaign" or "Prize" or "Reward" or "Redemption") reason="HistoricalOnly";
         if(obj.GetProperty("Status").GetString() is "Cancelled" or "Left" or "Void" or "Reversed") reason="ReversalReview";

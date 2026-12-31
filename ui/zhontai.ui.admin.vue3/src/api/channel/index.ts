@@ -26,7 +26,9 @@ export type Entry = {
   detail?: string
 }
 export type Balance = { party: string; state: string; peer: string; quantity: number; doc: string }
+export type Preview = { eligibleOrders: number; eligibleLines: number; eligibleBottles: number; mode: string; estimate?: number | null; status: string }
 export type Results = {
+  preview?: Preview
   lines?: OrderDetail[]
   lineCount?: number
   total: number
@@ -37,7 +39,7 @@ export type Results = {
 }
 export type Scope = { orgId: string; subjectId: string; duty: string; actions: string[] }
 export type Scan = { taskId: string; source: string; alias: string; unit: string }
-export type MovementLine = { line: string; taskId: string; version: number; refOrder: string; refLine: string; aliases: string[] }
+export type MovementLine = { standard?: { productId: string; rule: string; bottles: number }; line: string; taskId: string; version: number; refOrder: string; refLine: string; aliases: string[] }
 export type OrderDetail = {
   order: string
   line: string
@@ -47,6 +49,13 @@ export type OrderDetail = {
   refLine: string
   taskId: string
   version: number
+  dealer: string
+  store: string
+  standardId: string
+  mapping: string
+  evidence: string
+  available: number
+  reviewReason?: string
   warehouse: string
   bin: string
   product: string
@@ -97,9 +106,11 @@ export type Recognition = {
   bottles: number
   physicalRefs: string[]
 }
-type Query = { order?: string; bottle?: string; taskId?: string; filter: string; page?: number; size?: number }
+type Query = { line?: string; product?: string; mode?: string; order?: string; bottle?: string; taskId?: string; filter: string; page?: number; size?: number }
 type Receipt = { doc: string; quantity: number }
 export type Review = {
+  more: boolean
+  rights: { entry: string; campaign: string; version: number; physical: string; outcome: string; state: string; reason: string }[]
   sale: string
   receipt: string
   task: string
@@ -108,17 +119,17 @@ export type Review = {
   byOrder: number
   byPhysical: number
 }
-export type Adoption = { next: number; total: number; revision: string; digest: string; row: string; batch: string; standard?: string; mapping?: string; unitVersion?: string; quantity?: number; unit?: string; disposition: string; reason?: string }
+export type Adoption = { origin: string; proof?: string; sourceKey: string; originalVersion: string; after: number; next: number; total: number; revision: string; digest: string; row: string; batch: string; standard?: string; mapping?: string; unitVersion?: string; quantity?: number; unit?: string; disposition: string; reason?: string }
 type Actions = {
   batch: [{ after: number; revision?: string; digest?: string; identity: string; subject: string; action: { op: 'batch' | 'page' | 'results' | 'trace'; id: string } }, unknown]
   adopt: [{ after: number; revision?: string; digest?: string; identity: string; subject: string; action: { op: 'adopt'; id: string } }, Adoption[]]
-  execute: [{ identity: string; subject: string; sale: string; action: { op: 'returns' } }, Review]
+  execute: [{ identity: string; subject: string; sale: string; line?: string; page?: number; action: { op: 'returns' } }, Review]
   scope: [undefined, Scope]
   page: [Query, Results]
   detail: [Query, Entry]
   trace: [Scan, Recognition]
   move: [Movement, Receipt]
-  note: [{ scan: Scan & { expectedOrgId: string }; reason: string; evidence: string }, Receipt]
+  note: [{ variance?: { action: string; original: string }; scan: Scan & { expectedOrgId: string }; reason: string; evidence: string }, Receipt]
   save: [{ party: Party }, Receipt]
 }
 export function channel<K extends keyof Actions>(action: K, body: (Actions[K][0] & { expectedOrgId?: string }) | undefined, key?: string) {

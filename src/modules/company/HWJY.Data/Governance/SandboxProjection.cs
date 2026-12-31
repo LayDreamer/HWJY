@@ -183,6 +183,10 @@ internal static class SandboxProjection
         return existing==0;
     }
 
+    internal static string Change(Observation row) =>
+        row.Field("delete")=="1" || row.Field("del_flag")=="1" ? "DeletedFlag" :
+        row.Field("status")=="cancel" ? "Cancelled" : row.Origin==row.Version ? row.Change : "Unchanged";
+
     internal static void Save(Sql db,long org,Publication pub,List<Finding> findings,bool block=false)
     {
         var notes = findings.ToDictionary(x=>x.Row.Id,x=>x.Details);
@@ -202,8 +206,7 @@ internal static class SandboxProjection
                 {
                     var fields=Fields(pub,name,row,notes);
                     return new {oid=row.ObjectId, id=row.SourceId, obs=row.Id, ver=row.Version,
-                        change=row.Field("delete")=="1" || row.Field("del_flag")=="1" ? "DeletedFlag" :
-                            row.Field("status")=="cancel" ? "Cancelled" : row.Origin==row.Version ? row.Change : "Unchanged", fields, note=notes.GetValueOrDefault(row.Id,""), at=row.ObservedAt};
+                        change=Change(row), fields, note=notes.GetValueOrDefault(row.Id,""), at=row.ObservedAt};
                 });
                 db.Write("""
                     INSERT INTO std_nd_fact(org_id,scope_version_id,object_id,row_id,observation_id,input_id,change_kind,fields_json,review_note,observed_at)

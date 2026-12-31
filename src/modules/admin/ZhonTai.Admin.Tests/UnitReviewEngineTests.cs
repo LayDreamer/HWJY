@@ -33,6 +33,47 @@ public sealed class UnitReviewEngineTests
         Assert.Null(result.StandardUnit);
     }
 
+    [Theory]
+    [InlineData(18, false)]
+    [InlineData(12, true)]
+    [InlineData(6, true)]
+    public void Data02ReturnsUseEachHistoricalFactor(int factor, bool allowed)
+    {
+        var sale = Line("02");
+        var first = Line("06");
+        var next = first with { SourceKey = "NEXT", OccurredAt = first.OccurredAt.Value.AddHours(1) };
+        var cut = next.OccurredAt.Value;
+        var rule = First.Rules[1];
+        var earlier = rule with { ValidUntil = cut };
+        var later = rule with { ValidFrom = cut, Factor = factor, Version = "NEXT" };
+        var p = First with { Facts = [next, sale, first], Rules = [later, earlier] };
+        Assert.Equal(24m, UnitEngine.Compare(sale, p).StandardQuantity);
+        foreach (var item in new[] { first, next })
+        {
+            if (allowed) Assert.Equal(item == first ? -12m : -factor, UnitEngine.Compare(item, p).StandardQuantity);
+            else Pending(UnitEngine.Compare(item, p), "InvalidAdjustment");
+        }
+        foreach (var broken in new[] { next with { Spec = "?" }, next with { Quantity = -0.00001m },
+            next with { Quantity = 1 }, next with { DocumentType = "Reversal" }, next with { EvidenceRef = "" } })
+            Pending(UnitEngine.Compare(first, p with { Facts = [sale, first, broken] }), "InvalidAdjustment");
+        Pending(UnitEngine.Compare(first, p with { Rules = [earlier] }), "InvalidAdjustment");
+        Pending(UnitEngine.Compare(first, p with { Rules = [earlier, later, later] }), "InvalidAdjustment");
+        Pending(UnitEngine.Compare(first, p with { Rules = [earlier, later with { StandardUnit = "升" }] }), "InvalidAdjustment");
+    }
+
+    [Fact]
+    public void Data02FourPartialReturnsAndDuplicate()
+    {
+        var sale = Line("02");
+        var rows = Enumerable.Range(1, 4).Select(i => Line("06") with { SourceKey = $"K{i}", Quantity = -0.5m }).ToArray();
+        var p = First with { Facts = [.. rows, sale] };
+        foreach (var row in rows) Assert.Equal(-6m, UnitEngine.Compare(row, p).StandardQuantity);
+        Pending(UnitEngine.Compare(rows[0], p with { Facts = [sale, rows[0], rows[1], rows[1]] }), "InvalidAdjustment");
+        foreach (var other in new[] { sale with { OrgId = "22" }, sale with { SubjectId = "12" },
+            sale with { SourceVersion = "other" }, sale with { SourceInstance = "other" } })
+            Pending(UnitEngine.Compare(rows[0], p with { Facts = [other, rows[0]] }), "InvalidAdjustment");
+    }
+
     [Fact]
     public void OldAndNewUseOccurrenceNotTheLaterCommonObservation()
     {

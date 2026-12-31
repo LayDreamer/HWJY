@@ -19,6 +19,53 @@ public sealed class RevisionTests(ITestOutputHelper log)
 {
     private static Queries As(LocalData data,int role=1)=>new(data,new(726122800002000L+role,0,data.Settings.Org));
 
+    private static string ApplyViewed(Queries q,MapCommand c)
+    {
+        var page=q.Browse(new(c.Source,c.Table,c.Round,c.Id,Field:"id"));
+        return q.Maintain(c,Guid.NewGuid(),false,page.Stamp.Split('.')[0]+"."+page.Items.Single().Observation);
+    }
+
+    [LabFact]
+    public async Task Data02RetryAndConcurrentCreationHaveOneOwner()
+    {
+        using var data=new LocalData(new LocalTarget());
+        var q=As(data);
+        var cmd=new TaskCommand("b_pack","periodic",null,94);
+        var old=q.Dispatch(cmd,Guid.NewGuid(),false);
+        data.Transact(db=>db.Write("UPDATE int_nd_task SET state='Failed' WHERE id=@p0 AND state='Queued'",old));
+        var owners=await Task.WhenAll(Enumerable.Range(0,2).Select(_=>Task.Run(()=>{
+            using var other=new LocalData(new LocalTarget());
+            return As(other).Dispatch(cmd,Guid.NewGuid(),false);
+        })));
+        Assert.Equal(owners[0],owners[1]);
+        Assert.NotEqual(old,owners[0]);
+        q.Dispatch(new("b_pack","pause",owners[0]),Guid.NewGuid(),false);
+        Assert.Equal(owners[0],q.Dispatch(cmd,Guid.NewGuid(),false));
+        var retry=new TaskCommand("b_pack","retry",old);
+        Assert.Throws<InvalidOperationException>(()=>q.Dispatch(retry,Guid.NewGuid(),false));
+        q.Dispatch(new("b_pack","cancel",owners[0]),Guid.NewGuid(),false);
+        Assert.Equal(old,q.Dispatch(retry,Guid.NewGuid(),false));
+        Assert.Throws<InvalidOperationException>(()=>q.Dispatch(retry,Guid.NewGuid(),false));
+        q.Dispatch(new("b_pack","cancel",old),Guid.NewGuid(),false);
+    }
+
+    [LabFact]
+    public void Data02DifferentFiltersAndObservationsCannotSubstitute()
+    {
+        using var data=new LocalData(new LocalTarget());
+        var q=As(data);
+        var left=q.Browse(new("b_master","Product",Keyword:"1",Field:"id"));
+        var right=q.Browse(new("b_master","Product",Keyword:"2",Field:"id"),true);
+        Assert.Equal(1,left.Total);
+        Assert.Equal(left.Total,right.Total);
+        Assert.NotEqual(left.Stamp,right.Stamp);
+        var cmd=new MapCommand("b_master","Product","2","CHECK-V","TEST-V",left.Round);
+        Assert.Throws<InvalidOperationException>(()=>q.Maintain(cmd,Guid.NewGuid(),false));
+        Assert.Throws<InvalidOperationException>(()=>q.Maintain(cmd,Guid.NewGuid(),false,
+            left.Stamp.Split('.')[0]+"."+left.Items.Single().Observation));
+        ProjectionAudit.Verify(data,"b_master",long.Parse(left.Round),()=>{});
+    }
+
     [LabFact]
     public async Task MirrorReadsAllFortyWithoutFixtureColumn()
     {
@@ -110,7 +157,7 @@ public sealed class RevisionTests(ITestOutputHelper log)
         var command=new MapCommand("b_master","Product","1","R1-AUDIT","TEST-R1-A",b.Round);
         string Apply(MapCommand c)
         {
-            var id=q.Maintain(c,Guid.NewGuid(),false);
+            var id=ApplyViewed(q,c);
             var bound=c with{Application=id};
             Assert.Throws<UnauthorizedAccessException>(()=>q.Maintain(bound,Guid.NewGuid(),true));
             return other.Maintain(bound,Guid.NewGuid(),true);
@@ -123,9 +170,9 @@ public sealed class RevisionTests(ITestOutputHelper log)
             Assert.Equal(result,q.Rebuild(cmd,key));
             return result;
         }
-        var removed=q.Maintain(command,Guid.NewGuid(),false);
+        var removed=ApplyViewed(q,command);
         q.Maintain(command with{Application=removed,Decision="withdraw"},Guid.NewGuid(),false);
-        var denied=q.Maintain(command,Guid.NewGuid(),false);
+        var denied=ApplyViewed(q,command);
         other.Maintain(command with{Application=denied,Decision="reject"},Guid.NewGuid(),true);
         var version=Apply(command);
         Assert.Throws<InvalidOperationException>(()=>other.Maintain(command with{Application=denied},Guid.NewGuid(),true));
@@ -162,8 +209,8 @@ public sealed class RevisionTests(ITestOutputHelper log)
             q.Maintain(new("b_master","Product",stale.Row,stale.Basis,stale.Target,stale.Round,stale.Id,"withdraw"),Guid.NewGuid(),false);
         var a=new MapCommand("b_master","Product","3","R2-PAIR","TEST-R2-A",page.Round);
         var b=a with{Id="4",Target="TEST-R2-B"};
-        a=a with{Application=q.Maintain(a,Guid.NewGuid(),false)};
-        b=b with{Application=q.Maintain(b,Guid.NewGuid(),false)};
+        a=a with{Application=ApplyViewed(q,a)};
+        b=b with{Application=ApplyViewed(q,b)};
         var second=reviewer.Maintain(b,Guid.NewGuid(),true);
         var key=Guid.NewGuid();
         var first=reviewer.Maintain(a,key,true);
@@ -181,7 +228,7 @@ public sealed class RevisionTests(ITestOutputHelper log)
         Assert.Equal(first,q.Preview(input).Mapping);
         Assert.Equal(second,q.Preview(input with{Mapping=second}).Mapping);
         var clear=a with{Target=null,Application=null};
-        clear=clear with{Application=q.Maintain(clear,Guid.NewGuid(),false)};
+        clear=clear with{Application=ApplyViewed(q,clear)};
         bool TryApprove()
         {
             try { reviewer.Maintain(clear,Guid.NewGuid(),true); return true; }
@@ -190,7 +237,7 @@ public sealed class RevisionTests(ITestOutputHelper log)
         Assert.Single(await Task.WhenAll(Task.Run(TryApprove),Task.Run(TryApprove)),x=>x);
         Assert.Null(q.Browse(new("b_master","Product")).Items.Single(x=>x.Id=="3").Mapping);
         var undo=b with{Target=null,Application=null};
-        reviewer.Maintain(undo with{Application=q.Maintain(undo,Guid.NewGuid(),false)},Guid.NewGuid(),true);
+        reviewer.Maintain(undo with{Application=ApplyViewed(q,undo)},Guid.NewGuid(),true);
     }
 
     [LabFact]

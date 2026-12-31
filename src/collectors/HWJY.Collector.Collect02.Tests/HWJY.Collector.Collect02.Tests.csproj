@@ -4,6 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../../database/mysql/data02/*.sql" CopyToOutputDirectory="PreserveNewest" TargetPath="sql/%(Filename)%(Extension)"/>
     <None Include="../../../database/mysql/g1-local/001.main.sql" CopyToOutputDirectory="PreserveNewest" TargetPath="sql/001.main.sql"/>
     <ProjectReference Include="../HWJY.Collector.Segmented/HWJY.Collector.Segmented.csproj" />
     <ProjectReference Include="../HWJY.Collector.Ets/HWJY.Collector.Ets.csproj" />

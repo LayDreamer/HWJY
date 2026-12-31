@@ -1,0 +1,10 @@
+{
+  "version": "20261231.704",
+  "database": "hwjy_i01",
+  "localOnly": true,
+  "sha256": {
+    "check.sql": "9e76d50df0eee5e968b3d282ea7f64ed82f5abe845601770b10a870c0b6a7dc8",
+    "down.sql": "2993e73bca9d6574677f431fafe59ee0140fb550b6210797e122406618f67af8",
+    "up.sql": "d3d988c98e3671c3e130bf4e307860ad320921ca47fd91ef864ac944ea2e397f"
+  }
+}

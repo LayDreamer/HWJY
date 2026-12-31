@@ -1,7 +1,9 @@
 # Sourced by Run.ps1 after checking Docker ownership.
 function Start-LocalComponent([string]$Component) {
-    $artifact = if ($clone) {'lab-r2-restore'} elseif ($r1) {'lab-r1'} else {$stack}
-    $apiPort = if ($clone) {18512} elseif ($r1) {18502} elseif ($isolated) {18492} elseif ($Lab) {18482} else {18472}
+    $artifact = $instance.Artifact
+    $apiPort = $instance.Api
+    $env:HWJY_G1_API_PORT="$apiPort"
+    $env:HWJY_G1_WEB_PORT="$($instance.Web)"
     $webPort = $apiPort-1
     $isApi = $Component -eq 'Api'
     $port = if ($isApi) {$apiPort} else {$webPort}
@@ -12,7 +14,7 @@ function Start-LocalComponent([string]$Component) {
         if (!(Test-Path $pidFile)) { throw 'Port in use, no ownership proof' }
         $meta = Get-Content $pidFile -Raw | ConvertFrom-Json
         $proc = Get-Process -Id $meta.pid
-        if ($proc.StartTime.ToUniversalTime().Ticks.ToString() -ne $meta.start -or
+        if (($instance.Name -and $meta.tag -cne $state.tag) -or $proc.StartTime.ToUniversalTime().Ticks.ToString() -ne $meta.start -or
             !(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $port -OwningProcess $proc.Id -State Listen)) { throw 'Unverified service' }
         if ($isApi) {
             $bin = "src/modules/admin/ZhonTai.Admin.Host/bin/Release/net10.0"
@@ -57,8 +59,10 @@ function Start-LocalComponent([string]$Component) {
             if ($hashes[$dll] -ne (Get-FileHash "src/modules/admin/ZhonTai.Admin.Host/bin/Release/net10.0/$dll.dll").Hash) { throw 'Published DLL mismatch' }
         }
     }
+    $proc=$null
+    try {
     $proc=Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $dir -WindowStyle Hidden -PassThru -RedirectStandardOutput "$homeDir/$Component.out" -RedirectStandardError "$homeDir/$Component.err"
-    @{pid=$proc.Id;start=$proc.StartTime.ToUniversalTime().Ticks.ToString();port=$port;hashes=$hashes} | ConvertTo-Json | Set-Content $pidFile
+    @{tag=$state.tag;pid=$proc.Id;start=$proc.StartTime.ToUniversalTime().Ticks.ToString();port=$port;hashes=$hashes} | ConvertTo-Json | Set-Content $pidFile
     for($n=0;$n -lt 60;$n++){
         if ($proc.HasExited) { throw "$Component exited. Check local logs." }
         try {
@@ -71,12 +75,16 @@ function Start-LocalComponent([string]$Component) {
         Start-Sleep -Milliseconds 700
     }
     throw "$Component not ready"
+    } catch {
+        if($proc -and !$proc.HasExited){Stop-Process -InputObject $proc; $null=$proc.WaitForExit(10000)}
+        throw
+    }
 }
 function Stop-LocalComponent([string]$Component) {
     $meta = Get-Content "$homeDir/$Component.pid.json" -Raw | ConvertFrom-Json
     $proc = Get-Process -Id $meta.pid -ErrorAction SilentlyContinue
     if (!$proc) { return }
-    if ($proc.StartTime.ToUniversalTime().Ticks.ToString() -ne $meta.start -or
+    if (($instance.Name -and $meta.tag -cne $state.tag) -or $proc.StartTime.ToUniversalTime().Ticks.ToString() -ne $meta.start -or
         !(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $meta.port -OwningProcess $proc.Id -State Listen)) { throw 'Unverified service' }
     Stop-Process -InputObject $proc
     $proc.WaitForExit(10000) | Out-Null

@@ -80,7 +80,8 @@ internal sealed partial class ChannelStore
             string doc=LineDoc(Org,Subject,order.Doc,line.Line);
             var child=order with { Doc=doc,Version=line.Version,TaskId=line.TaskId,RefDoc=original,Aliases=line.Aliases,Lines=null };
             var childKey=new Guid(Convert.FromHexString(Store.Hash(request+"/"+line.Line)[..32])).ToString("D");
-            qty+=new ChannelStore(db,actor,childKey,"order-line",append).Write(child,true).Quantity;
+            var posted=new ChannelStore(db,actor,childKey,"order-line",append).Write(child,true,line.Standard);
+            qty+=posted.Quantity;
             db.Write("""
                 INSERT INTO mkt_m03_line(OrgId,SubjectId,OrderNo,LineId,Doc,RefOrder,RefLine,Warehouse,Bin,Basis)
                 VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)
@@ -123,7 +124,7 @@ internal sealed partial class ChannelStore
             Json(new { trial,pair.Basis.Claimed,actualDebit=0 }));
     }
 
-    private LineTrial Review(OrderLine sale,Basis basis)
+    private (LineTrial Trial,int Opened) Review(OrderLine sale,Basis basis)
     {
         var facts=db.Read("""
             SELECT e.Detail,r.EventId FROM mkt_ch_event e LEFT JOIN mkt_m03_return_review r USING(OrgId,SubjectId,Doc)
@@ -134,23 +135,27 @@ internal sealed partial class ChannelStore
             facts.Where(x=>x.Line.Kind=="open").SelectMany(x=>x.Line.Physical).ToArray());
         int posted=returns.Where(x=>x.Posted).Sum(x=>x.Line.Physical.Length);
         var state=basis.Rule=="PENDING"?"MissingBasis":posted!=trial.Returned?"DeliveryPending":trial.State;
-        return new(basis.Rule,state,trial.Returned,trial.Denominator,trial.PointsNumerator,trial.RebateNumerator,
+        return (new(basis.Rule,state,trial.Returned,trial.Denominator,trial.PointsNumerator,trial.RebateNumerator,
             basis.Used,basis.Claimed,trial.PointsNumerator%trial.Denominator!=0 ||
-            trial.RebateNumerator%trial.Denominator!=0,posted);
+            trial.RebateNumerator%trial.Denominator!=0,posted),facts.Where(x=>x.Line.Kind=="open").Sum(x=>x.Line.Physical.Length));
     }
 
     private ChannelPage Orders(ChannelQuery q)
     {
         if(!Multi || Restricted || !actor.Grants.Contains("detail")) throw Access.Denied();
-        if(!string.IsNullOrEmpty(q.Order) && !Valid(q.Order) ||
+        if(q.Line!="" && (!Valid(q.Line) || !Valid(q.Order)) || q.Product!="" && !Valid(q.Product) ||
+           q.Mode is not ("" or "order" or "line" or "bottle") || q.Mode!="" && !Valid(q.Order) ||
+           !string.IsNullOrEmpty(q.Order) && !Valid(q.Order) ||
            !string.IsNullOrEmpty(q.Bottle) && (q.Bottle.Length!=64 || !q.Bottle.All(char.IsAsciiHexDigit)))
             throw Invalid("请使用准确单号或完整实物摘要");
         const string where="""
              FROM mkt_m03_line l JOIN mkt_ch_event e USING(OrgId,SubjectId,Doc)
-             WHERE l.OrgId=@p0 AND l.SubjectId=@p1 AND (@p2='' OR l.OrderNo=@p2 OR l.RefOrder=@p2)
+             WHERE l.OrgId=@p0 AND l.SubjectId=@p1 AND (@p2='' OR (l.OrderNo=@p2 AND (@p6='' OR l.LineId=@p6))
+                OR (l.RefOrder=@p2 AND (@p6='' OR l.RefLine=@p6)))
+             AND (@p7='' OR e.Detail->>'$.Product'=@p7)
              AND (@p3='' OR JSON_CONTAINS(e.Detail,JSON_QUOTE(@p3),'$.Physical'))
             """;
-        object[] args=[Org,Subject,q.Order??"",q.Bottle?.ToUpperInvariant()??"",q.Size,(q.Page-1)*q.Size];
+        object[] args=[Org,Subject,q.Order??"",q.Bottle?.ToUpperInvariant()??"",q.Size,(q.Page-1)*q.Size,q.Line,q.Product];
         int count=db.Read("SELECT COUNT(*) "+where,r=>r.GetInt32(0),args).Single();
         var raw=db.Read("""
             SELECT l.OrderNo,l.LineId,l.RefOrder,l.RefLine,l.Warehouse,l.Bin,e.Party,e.Peer,e.ActorId,e.AtUtc,e.Detail,l.Basis
@@ -159,9 +164,15 @@ internal sealed partial class ChannelStore
                 r.GetString(4),r.GetString(5),"","","","","",r.GetString(6),r.GetString(7),[],r.GetInt64(8).ToString(),
                 r.GetDateTime(9).ToString("yyyy-MM-dd HH:mm:ss'Z'"),null),Line:Decode<OrderLine>(r.GetString(10)),
                 Basis:r.IsDBNull(11)?null:Decode<Basis>(r.GetString(11))),args);
-        var rows=raw.Select(x=>x.Detail with { Doc=x.Line.Doc,Kind=x.Line.Kind,TaskId=x.Line.Task,Version=x.Line.Version,
+        var rows=raw.Select(x=>{
+            var (trial,opened)=x.Basis==null?(null,0):Review(x.Line,x.Basis);
+            return x.Detail with { Doc=x.Line.Doc,Kind=x.Line.Kind,TaskId=x.Line.Task,Version=x.Line.Version,
             Product=x.Line.Product,Batch=x.Line.Batch,Packaging=x.Line.Packaging,UnitRule=x.Line.UnitRule,Unit=x.Line.Unit,
-            Physical=x.Line.Physical,Trial=x.Basis==null?null:Review(x.Line,x.Basis) }).ToArray();
-        return new(0,[],[],[],null){Lines=rows,LineCount=count};
+            Physical=x.Line.Physical,Trial=trial,Dealer=x.Line.Dealer,Store=x.Line.Store,Mapping=x.Line.Mapping,
+            StandardId=x.Line.StandardId,Evidence=x.Line.Evidence,
+            Available=trial==null?0:trial.Denominator-trial.Returned-opened,
+            ReviewReason=trial==null?null:opened>0?"OpenedReview":trial.Claimed && trial.Returned>0?"ClaimedReview":trial.State };
+        }).ToArray();
+        return new(0,[],[],[],null){Lines=rows,LineCount=count,Preview=Valid(q.Order)?Preview(q):null};
     }
 }

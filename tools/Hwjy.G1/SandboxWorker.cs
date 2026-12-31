@@ -114,25 +114,61 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
                 if(job.Kind=="replay")
                 {
                     round=Guard.Id(job.Round);
-                    var pub=new PublishedReader(data).Current(job.Alias,round) ?? throw new InvalidDataException("G1.Missing");
-                    var findings=SandboxProjection.Inspect(pub);
-                    using var main=data.Main();
-                    if(main.Number("SELECT COUNT(*) FROM v_nd_fact WHERE scope_version_id=@p0 AND org_id=@p1",round,actor.Org)!=pub.Tables.Sum(x=>x.Value.Count)
-                       || main.Number("SELECT COUNT(*) FROM v_nd_fact WHERE scope_version_id=@p0 AND org_id=@p1 AND review_note<>''",round,actor.Org)!=findings.Count)
-                        throw new InvalidDataException("G1.Replay");
+                    ProjectionAudit.Verify(data,job.Alias,round,()=>{Ownership();Authorize();});
                 }
-                else round=Capture(job.Alias,$"nd-{job.Id}-{job.Cycle}",()=>
+                else
                 {
-                    Ownership();
-                    Authorize();
-                    return control.Write("UPDATE int_nd_task SET heartbeat=UTC_TIMESTAMP(6) WHERE id=@p0 AND fence=@p1 AND state='Running'",job.Id,job.Fence)==1;
-                },job.Range==null?null:JsonSerializer.Deserialize<Selection>(job.Range),stopping.Token,job.Fence,epoch,job.Policy).GetAwaiter().GetResult();
+                    var key=$"nd-{job.Id}-{job.Cycle}";
+                    var selection=job.Range==null?null:JsonSerializer.Deserialize<Selection>(job.Range) ?? throw new InvalidDataException("G1.Range");
+                    var proof=Digests.Hash(JsonSerializer.Serialize(new {job.Kind,job.Policy,job.Actor,selection}));
+                    // Persist scope before the agent is started. A later fence can only resume the same command.
+                    var bindings=control.Read("""
+                        SELECT digest FROM int_nd_command WHERE org_id=@p0 AND alias_name=@p1
+                          AND action_name='captureScope' AND result_id=@p2
+                        """,r=>r.GetString(0),actor.Org,job.Alias,key);
+                    if(bindings.Count==0)
+                    {
+                        using var ods=data.Ods();
+                        if(ods.Number("""
+                            SELECT COUNT(*) FROM int_run r JOIN int_source_object o ON r.source_object_id=o.id
+                            WHERE o.source_instance_id=@p0 AND r.schedule_key=@p1 AND r.state='Published'
+                            """,env.Source(job.Alias).Instance,key)!=0) throw new InvalidOperationException("G1.Unbound");
+                        control.Write("""
+                            INSERT INTO int_nd_command VALUES(@p0,@p1,@p2,@p3,'captureScope',@p4,@p5,UTC_TIMESTAMP(6))
+                            """,job.Actor,Guid.NewGuid().ToString(),proof,actor.Org,job.Alias,key);
+                    }
+                    else if(bindings.Count!=1 || bindings[0]!=proof) throw new InvalidOperationException("G1.Stale");
+                    round=Capture(job.Alias,key,()=>
+                    {
+                        Ownership();
+                        Authorize();
+                        return control.Write("UPDATE int_nd_task SET heartbeat=UTC_TIMESTAMP(6) WHERE id=@p0 AND fence=@p1 AND state='Running'",job.Id,job.Fence)==1;
+                    },selection,stopping.Token,job.Fence,epoch,job.Policy).GetAwaiter().GetResult();
+                }
                 Ownership();
                 Authorize();
+                env.Probe("data02-published");
                 new Projector(data,epoch).Drain();
                 Ownership();
-                if (control.Number("SELECT COUNT(*) FROM std_projection_applied WHERE projector_id=@p0 AND scope_version_id=@p1 AND visible=1",job.Alias,round)!=1)
-                    throw new InvalidDataException("G1.Pending");
+                Authorize();
+                // A committed main row does not acknowledge a still-leased ODS work item.
+                using (var queue=data.Ods())
+                {
+                    if(queue.Number("""
+                        SELECT COUNT(*) FROM int_projection_work WHERE projector_id=@p0 AND scope_version_id=@p1
+                        AND state IN ('Running','Pending') AND subject_key='FULL'
+                        """,job.Alias,round)==1)
+                    {
+                        control.Write("""
+                            UPDATE int_nd_task SET state='Queued',due_at=UTC_TIMESTAMP(6)+INTERVAL 5 SECOND,
+                            run_id=@p2,last_error='G1.Pending' WHERE id=@p0 AND fence=@p1 AND state='Running'
+                            """,job.Id,job.Fence,round);
+                        return;
+                    }
+                    if (control.Number("SELECT COUNT(*) FROM std_projection_applied WHERE projector_id=@p0 AND scope_version_id=@p1 AND visible=1",job.Alias,round)!=1 ||
+                        queue.Number("SELECT COUNT(*) FROM int_projection_work WHERE projector_id=@p0 AND scope_version_id=@p1 AND subject_key='FULL' AND state='Done'",job.Alias,round)!=1)
+                        throw new InvalidDataException("G1.Superseded");
+                }
                 if(control.Write("""
                     UPDATE int_nd_task SET run_id=@p2,last_error=IF(state='Cancelling','PublishedBeforeCancel',NULL),state=IF(state='Cancelling','Cancelled',IF(period_sec>0,'Queued','Done')),heartbeat=UTC_TIMESTAMP(6),
                     due_at=UTC_TIMESTAMP(6)+INTERVAL period_sec SECOND,cycle=cycle+(period_sec>0 AND state='Queued')
@@ -212,6 +248,38 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
         bool Authorized()=>SourcePolicy.Revision(authorization,p,env.Settings.Org)==revision &&
             authorization.Number("SELECT COUNT(*) FROM int_nd_setting WHERE alias_name=@p0 AND enabled=1 AND version_no=@p1",alias,p.ProfileVersion)==1;
         if(!Authorized()) throw new UnauthorizedAccessException();
+        // An already committed range is its own checkpoint. Never reconstruct its
+        // old window against the new head or schedule another round.
+        if(taskFence>0)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(pulse?.Invoke()!=true || epoch<=0) throw new InvalidOperationException("G1.Fenced");
+            var published=center.Number("""
+                SELECT r.id FROM int_run r JOIN int_source_object o ON o.id=r.source_object_id
+                 WHERE o.source_instance_id=@p0 AND r.schedule_key=@p1 AND r.id=r.round_id AND r.state='Published'
+                """,p.Instance,key);
+            if(published>0)
+            {
+                var ids=center.Read("""
+                    SELECT r.source_object_id FROM int_run r JOIN int_source_object o ON o.id=r.source_object_id
+                    JOIN int_run leader ON leader.id=r.round_id
+                    JOIN int_nd_permit a ON a.round_id=leader.id AND a.attempt_no=leader.attempt_no
+                    WHERE r.round_id=@p0 AND r.state='Published' AND r.schedule_key=@p1 AND r.scope_key=@p2
+                      AND o.projector_id=@p3 AND o.enabled=1 AND o.source_instance_id=@p4
+                      AND r.schema_digest=o.schema_digest AND r.profile_ver=@p5 AND o.profile_ver=@p5
+                      AND r.profile->>'$.ref'=@p6 AND o.profile_ref=@p6 AND a.profile_ref=@p6
+                      AND a.org_id=@p7 AND a.instance_name=@p4 AND a.company_id=@p8 AND a.revision=@p9
+                      AND a.task_key=@p1 AND a.task_fence>0 AND a.task_fence<@p10
+                      AND a.worker_epoch>0 AND a.worker_epoch<=@p11 AND a.claim_token=leader.fencing_token
+                    ORDER BY r.source_object_id
+                    """,r=>r.GetInt64(0),published,key,p.Company.ToString(),alias,p.Instance,p.ProfileVersion,
+                    p.Fingerprint,env.Settings.Org,p.Company,revision,taskFence,epoch);
+                if(!ids.SequenceEqual(p.Objects.Select(o=>o.Id).Order()) || !Authorized() || pulse?.Invoke()!=true)
+                    throw new InvalidOperationException("G1.Stale");
+                Console.WriteLine($"Resume published round={published} fence={taskFence}");
+                return published;
+            }
+        }
         Window? range=null;
         if(selection!=null)
         {
@@ -237,7 +305,8 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
                 rows.Where(x=>long.Parse(x.SourceId)>last).Select(x=>x.Payload).ToArray());
         }
         var round=center.Number("CALL sp_nd_schedule(@p0,@p1,0)",p.Instance,key);
-        if (center.Number("SELECT COUNT(*) FROM int_run WHERE id=@p0 AND state='Published'",round)==1) return round;
+        if (center.Number("SELECT COUNT(*) FROM int_run WHERE id=@p0 AND state='Published'",round)==1)
+            return taskFence==0 ? round : throw new InvalidOperationException("G1.Stale");
         var start=new ProcessStartInfo("dotnet"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true};
         foreach (var arg in new[]{Path.Combine(AppContext.BaseDirectory,"HWJY.Collector.Nanda.dll"),alias,key,
             p.Page.ToString(),p.Timeout.ToString(),p.Retries.ToString(),p.ProfileVersion.ToString()}) start.ArgumentList.Add(arg);

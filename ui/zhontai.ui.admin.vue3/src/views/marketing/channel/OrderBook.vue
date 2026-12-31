@@ -33,14 +33,28 @@
     </el-form>
     <div class="tools">
       <el-input v-model="order" clearable placeholder="单号及其后续单据" @keyup.enter="query(1)" />
+      <el-input v-model="lineFilter" clearable placeholder="指定行号" @keyup.enter="query(1)" />
+      <el-input v-model="product" clearable placeholder="指定商品编码" @keyup.enter="query(1)" />
       <el-input v-model="bottle" clearable placeholder="完整实物摘要" @keyup.enter="query(1)" />
       <el-button type="primary" plain @click="query(1)">查询原单行</el-button>
+    </div>
+    <div class="tools">
+      <el-radio-group v-model="mode" :disabled="!order || busy" @change="query(1)">
+        <el-radio-button value="">仅核对</el-radio-button>
+        <el-radio-button value="order">按单试算</el-radio-button>
+        <el-radio-button value="line">按行试算</el-radio-button>
+        <el-radio-button value="bottle">按瓶试算</el-radio-button>
+      </el-radio-group>
+      <span v-if="preview">原售可用 {{ preview.eligibleLines }} 行 · {{ preview.eligibleBottles }} 瓶 ·
+        {{ preview.estimate == null ? '未选规则' : '试算 ' + preview.estimate + ' 次' }} · 待核，不发放。未投影、退回再售与已开瓶不计入。</span>
     </div>
     <el-table :data="rows" row-key="doc" empty-text="暂无匹配的订单行" stripe>
       <el-table-column type="expand">
         <template #default="{ row }">
           <div class="proof">
             <p>事件 {{ row.doc }} · 经办 {{ row.actor }} · {{ row.at }}</p>
+            <p>经销商 {{ row.dealer }} · 门店 {{ row.store }} · 凭据 {{ row.evidence }} · 标准商品 {{ row.standardId }} · 映射 {{ row.mapping }}</p>
+            <p v-if="row.trial">未退未开 {{ row.available }} 瓶 · {{ reviewLabel(row.reviewReason) }}</p>
             <p>任务 {{ row.taskId }} · 核准版 {{ row.version }} · 仓位 {{ row.warehouse }} / {{ row.bin }} · 包装 {{ row.packaging }} · 单位 {{ row.unitRule }}</p>
             <p v-if="row.trial">
               {{ row.trial.claimed ? '已领取' : '未领取' }} · 已使用 {{ row.trial.used }} 积分 · 
@@ -76,8 +90,9 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
-import { computed, onMounted, ref } from 'vue'
-import { channel, type Scope, type OrderDetail } from '/@/api/channel'
+import { computed, onMounted, ref, watch } from 'vue'
+import { orderFilter, reviewLabel } from './mkt04'
+import { channel, type Preview, type Scope, type OrderDetail } from '/@/api/channel'
 import { OperationError } from '../stocktake/session'
 import { requestKey } from '../stocktake/model'
 import { actions, draft, prepare } from './orders'
@@ -88,6 +103,13 @@ const states: Record<string, string> = { Observed: '未退', MissingBasis: '待�
 const kind = ref('opening'), doc = ref(''), party = ref(''), peer = ref(''), buyer = ref(''), evidence = ref('')
 const transfer = computed(() => ['ship', 'receive', 'refuse', 'back', 'reverse'].includes(kind.value))
 const page = ref(1), count = ref(0), busy = ref(false), order = ref(''), bottle = ref('')
+const lineFilter = ref(''), product = ref(''), mode = ref('')
+const preview = ref<Preview>()
+watch(order, (value) => { if (!value) { lineFilter.value = mode.value = '' } }, { flush: 'sync' })
+watch([order, lineFilter, product, bottle, mode], () => { preview.value = undefined }, { flush: 'sync' })
+function resetFilter() {
+  lineFilter.value = product.value = mode.value = ''
+}
 const rows = ref<OrderDetail[]>([]), lines = ref([draft('1')])
 const key = requestKey()
 let seq = 1
@@ -105,18 +127,24 @@ async function perform(action: () => Promise<void>) {
 }
 async function load(n: number) {
   rows.value = []
-  const result = await channel('page', { expectedOrgId: props.scope.orgId, order: order.value, bottle: bottle.value, page: n, size: 10, filter: '' })
+  preview.value = undefined
+  count.value = 0
+  const filters = orderFilter(order.value, lineFilter.value, product.value, bottle.value, mode.value)
+  const result = await channel('page', { expectedOrgId: props.scope.orgId, ...filters, page: n, size: 10, filter: '' })
+  preview.value = result.preview
   rows.value = result.lines ?? []
   count.value = result.lineCount ?? 0
   page.value = n
 }
 const query = (n: number) => perform(() => load(n))
 function origin(value: string) {
+  resetFilter()
   order.value = value
   bottle.value = ''
   query(1)
 }
 function trace(value: string) {
+  resetFilter()
   order.value = ''
   bottle.value = value
   query(1)
@@ -130,6 +158,7 @@ function submit() {
     }
     const result = await channel('move', body, key('move', body))
     ElMessage.success('已保存 ' + result.doc + '，共 ' + result.quantity + ' 瓶')
+    resetFilter()
     order.value = result.doc
     bottle.value = ''
     doc.value = ''

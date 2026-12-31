@@ -8,7 +8,7 @@ using MySqlConnector;
 
 internal static partial class Lab
 {
-    static void Vouchers(MySqlConnection src,MySqlConnection main,LocalData data,string instance)
+    static void Vouchers(MySqlConnection src,MySqlConnection main,LocalData data,string instance,FeedVersion release)
     {
         Exec(src,"""
             CREATE TABLE hwjy_g103_source.TrialVoucher (seq int PRIMARY KEY,product varchar(20),code varchar(20),
@@ -43,6 +43,35 @@ internal static partial class Lab
         var feed=new BatchFeed(data,scope);
         var adapter=new CollectPages(feed);
         var binding=new FeedBinding("T1","71",instance,"1","717","SKU1","S1");
+        var published=long.Parse(release.Key.Batch);
+        g.ProjectReleasedSample(scope,release);
+        g.ProjectReleasedSample(scope,release);
+        var projected=feed.Step(CollectPages.Key(binding.Key(published)));
+        Check(projected.Complete && projected.Version.Digest==release.Digest && projected.Version.Total==1,"release");
+        for(var attempt=0;attempt<2;attempt++)
+        {
+            BatchAdoption.Consume(adapter,binding,published,0,release.Revision,release.Digest,(page,decisions)=>{
+                var fact=page.Items.Single().Fact;
+                Check(fact.SourceKey=="D02-1" && fact.Quantity==12 && fact.Unit=="瓶" && fact.Digest==release.Digest &&
+                    fact.Mapping!=null && fact.UnitVersion!=null && decisions.Single().DecisionCode=="Adopted","released conversion");
+                using var tx=local.BeginTransaction();
+                IntegrationService.PersistPage(new Session(tx),"trial","SKU1",71,Guid.NewGuid(),published,binding,
+                    [fact],page,decisions,[]);
+                tx.Commit();
+            });
+        }
+        var t=feed.Trace(projected.Version,1);
+        Check(t.Decision=="Adopted" && t.SourceKey=="D02-1" && feed.Status(projected.Version.Key).Acknowledged==1 &&
+            S(local,$"SELECT COUNT(*) FROM mkt_link_adoption WHERE payload->>'$.fact.Batch'='{published}'")=="1","release balance");
+        var sourcePage=feed.Read(release,0);
+        foreach(var row in sourcePage.Items.Where(x=>x.Object is "Sheet" or "SheetItem" || x.Object=="Product" && x.Fact.SourceKey=="1"))
+        {
+            var original=feed.Trace(release,row.Sequence);
+            Check(S(main,$"SELECT input_line->>'$.fields.{row.Object}' FROM std_d01_fact WHERE batch={published}")==
+                original.SourceKey+"/"+original.EvidenceHash,"release evidence");
+            Pass($"source {row.Object} sequence={row.Sequence} evidence={original.EvidenceHash}");
+        }
+        Pass($"MARKETING batch={published} digest={release.Digest} document={t.SourceKey} revision={release.Revision} evidence={t.EvidenceHash} 1 box -> 12 bottles adopted=1 ack=1 replayAdded=0");
         int batch=10000;
         foreach(var total in new[]{199,200,201,10001,20001})
         {

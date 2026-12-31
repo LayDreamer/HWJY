@@ -8,13 +8,15 @@ $parallelLab = $env:HWJY_G1_ACCEPT_SLOT -ceq 'parallel'
 if ($env:HWJY_G1_ACCEPT_SLOT -and (!$parallelLab -or !$r1 -or !$Lab -or $env:HWJY_G1_R2_CLONE -or $env:HWJY_FORMAL_PROFILE)) {
     throw 'Parallel acceptance requires a separate R1 mock Lab'
 }
-$runtime = if ($clone) {[IO.Path]::GetFullPath("$PSScriptRoot/../../../Runtime/G103-R2-restore")} elseif ($r1) {[IO.Path]::GetFullPath("$PSScriptRoot/../../../Runtime/G103-R1")} else { [IO.Path]::GetFullPath("$PSScriptRoot/../../../Runtime/G1-02")}
+. "$PSScriptRoot/Instance.ps1"
+$instance=Get-G1Instance ([bool]$Lab)
+$runtime=$instance.Root
 $homeDir = Join-Path $runtime $stack
 $stateFile = "$homeDir/instances.json"
 $images = @{ source='mysql:5.7.44'; ods='mysql:8.4.11'; main='mysql:8.4.11' }
 $isolated = $env:HWJY_G1_LAB_SLOT -ceq 'isolated'
 if ($env:HWJY_G1_LAB_SLOT -and (!$Lab -or (!$isolated -and !$r1))) { throw 'Unknown Lab slot' }
-$ports = if ($parallelLab) { @{ source=35521; ods=35522; main=35523 } } elseif ($clone) { @{ source=35511; ods=35512; main=35513 } } elseif ($r1) { @{ source=35501; ods=35502; main=35503 } } elseif ($isolated) { @{ source=35491; ods=35492; main=35493 } } elseif ($Lab) { @{ source=35481; ods=35482; main=35483 } } else { @{ source=35471; ods=35472; main=35473 } }
+$ports = $instance.Ports
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 function Invoke-Engine {
     $result = & docker --context desktop-linux @args
@@ -70,7 +72,11 @@ function Confirm-LocalServer([string]$Server,[switch]$Creating) {
     if ($entry.uuid -ne $uuid -or $entry.volume -ne $volume[0].Name -or $entry.image -ne $meta.Image) { throw 'Instance mismatch' }
     Write-Host "$stack $Server 127.0.0.1:$($entry.port) $proof verified"
 }
-function Save-LocalState { $state | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $stateFile -Encoding utf8NoBOM }
+function Save-LocalState {
+    $tmp="$stateFile.$PID.new"
+    [IO.File]::WriteAllText($tmp,($state | ConvertTo-Json -Depth 5))
+    [IO.File]::Move($tmp,$stateFile,$true)
+}
 function Resume-LocalContainers {
     $net="hwjy-g102-$stack-$($state.tag)"
     $network=(Invoke-Engine network inspect $net | ConvertFrom-Json)[0]
@@ -109,12 +115,13 @@ function Open-LocalStack([switch]$Create,[switch]$Resume) {
     if (Test-Path -LiteralPath $stateFile) {
         $script:state = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json -AsHashtable
         if ($state.tag -cnotmatch '^[a-f0-9]{12}$' -or $state.stack -ne $stack -or !$state.ready) { throw 'Incomplete stack, inspect manually' }
+        if ($instance.Name -and ($state.instance -cne $instance.Name -or $state.root -ine $runtime -or $state.api -ne $instance.Api)){throw 'Wrong instance binding'}
         if ($Resume) { Resume-LocalContainers }
         foreach ($server in 'source','ods','main') { Confirm-LocalServer $server }
         return
     }
     if (!$Create -or (Test-Path -LiteralPath $homeDir)) { throw 'No verified fresh local directory' }
-    foreach ($port in $ports.Values) {
+    foreach ($port in (@($ports.Values)+@($instance.Api,$instance.Web,$instance.Grpc))) {
         if ($port -in [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port) { throw "Busy: $port" }
     }
     [IO.Directory]::CreateDirectory($homeDir) | Out-Null
@@ -125,11 +132,11 @@ function Open-LocalStack([switch]$Create,[switch]$Resume) {
     foreach ($key in 'source-root','ods-root','main-root','g1_product_read','g1_activity_read','g1_product_agent','g1_activity_agent','g1_center','g1_work','g1_ods_query','g1_govern','g1_query','g1_migrate','g1_app','g1_log','admin','operator','reader','foreignorg','jwt','g1_test') {
         [IO.File]::WriteAllText("$homeDir/$key.key",[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)))
     }
-    $script:state = @{tag=[guid]::NewGuid().ToString('N').Substring(0,12);stack=$stack;ready=$false}
+    $script:state = @{tag=[guid]::NewGuid().ToString('N').Substring(0,12);stack=$stack;ready=$false;instance=$instance.Name;root=$runtime;api=$instance.Api;web=$instance.Web}
     $net = "hwjy-g102-$stack-$($state.tag)"
     $placement = @()
     $io = @()
-    if ($parallelLab) {
+    if ($parallelLab -or $instance.Name) {
         # Independent project, fresh volume per server. Docker also rejects broader network overlaps.
         $used = Invoke-Engine network inspect @(Invoke-Engine network ls -q) --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}'
         $subnet = 1..254 | ForEach-Object { "10.216.$_.0/28" } | Where-Object { $_ -notin $used } | Get-Random
@@ -141,7 +148,9 @@ function Open-LocalStack([switch]$Create,[switch]$Resume) {
         $placement = @('--subnet','10.216.83.0/28')
         $io = @('--innodb-use-native-aio=OFF')
     }
+    Save-LocalState
     $state.network = Invoke-Engine network create @placement --label "hwjy.g102=$($state.tag)" $net
+    Save-LocalState
     foreach ($server in 'source','ods','main') {
         $port = $ports[$server]
         $previous = $env:MYSQL_ROOT_PASSWORD

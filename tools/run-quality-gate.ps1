@@ -30,6 +30,9 @@ try {
         & pwsh @backend
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
+    if ($Scope -ne 'Frontend') {
+        & "$PSScriptRoot/Platform03/Check-Projects.ps1" -Results $results
+    }
     if ($Scope -ne 'Backend') {
         Push-Location (Join-Path $root 'ui/zhontai.ui.admin.vue3')
         try {

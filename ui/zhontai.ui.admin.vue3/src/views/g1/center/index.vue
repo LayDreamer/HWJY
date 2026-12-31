@@ -186,10 +186,11 @@
           <el-input v-model="round" placeholder="最新轮次" style="width: 110px" clearable />
           <el-checkbox v-model="historical" @change="load(1)">发布时映射</el-checkbox>
           <el-button type="primary" @click="load(1)">查询</el-button>
-          <el-button v-if="can('export')" @click="download">导出脱敏结果</el-button>
+          <el-button v-if="can('export')" :disabled="!displayed" @click="download">导出脱敏结果</el-button>
         </div>
         <el-alert v-if="list.state.error" :title="list.state.error" type="error" />
         <template v-if="list.state.data">
+          <el-alert v-if="!displayed" title="筛选已改变，请重新查询后再操作" type="warning" :closable="false" />
           <div class="g1-sub">
             轮次 {{ list.state.data.round }} · {{ list.state.data.total }} 行 · {{ list.state.data.summary }} {{ hints[active?.group || ''] }}
           </div>
@@ -243,7 +244,7 @@
               ><template #default="{ row }">
                 <el-button v-if="can('chain')" link type="primary" @click="tracePath(row.id)">版本追溯</el-button>
                 <el-button link type="primary" @click="detail = row">详情</el-button>
-                <el-button link type="primary" v-if="can('maintain') && canMap" @click="map(row)">映射</el-button>
+                <el-button link type="primary" v-if="can('maintain') && canMap" :disabled="!displayed || historical" @click="map(row)">映射</el-button>
                 <el-button link type="warning" v-if="can('handle') && row.state === 'Pending'" @click="resolve(row, 'handle')">办理</el-button>
                 <el-button link type="primary" v-if="can('review') && row.state === 'Handled'" @click="resolve(row, 'review')">复核</el-button>
               </template></el-table-column
@@ -253,13 +254,21 @@
       </template>
       <el-drawer :model-value="!!detail" :title="table + ' · 观察 ' + detail?.observation" size="520px" @close="detail = undefined">
         <template v-if="detail">
+          <dl class="observation" aria-label="观察与治理依据">
+            <div><dt>来源行</dt><dd>{{ detail.id }}</dd></div>
+            <div><dt>发布轮次</dt><dd>{{ list.state.data?.round }}</dd></div>
+            <div><dt>统一编号</dt><dd>{{ detail.mapping || '待映射' }}</dd></div>
+            <div><dt>有效版本</dt><dd>{{ detail.effective || '无' }}</dd></div>
+            <div><dt>重放目标</dt><dd>{{ detail.rebuiltTarget || '未重放' }}</dd></div>
+            <div><dt>异常状态</dt><dd>{{ detail.state || '无' }}</dd></div>
+          </dl>
           <p class="contract">{{ detail.seen }} UTC · {{ detail.change }} · {{ detail.note }}</p>
           <div class="bar">
             <el-button v-for="edge in nextLinks[table]" :key="edge[1]" link type="primary" @click="follow(edge, values(detail)[edge[3] || 'id'])"
               >{{ edge[4] || edge[1] }} →</el-button
             >
           </div>
-          <el-descriptions border :column="1">
+          <el-descriptions title="来源字段与脱敏值" border :column="1">
             <el-descriptions-item v-for="(v, k) in values(detail)" :key="k" :label="String(k)">
               <span style="white-space: pre-wrap">{{ display(v) }}</span>
               <el-button v-if="related(String(k)) && v" link type="primary" @click="jump(String(k), String(v))">查关联</el-button>
@@ -271,7 +280,7 @@
   </Panel>
 </template>
 <script setup lang="ts" name="g1/center">
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch, shallowRef } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type {
   Dataset,
@@ -285,7 +294,7 @@ import type {
   ScopeSetting,
   LinkInfo,
 } from '/@/api/g1/data-contracts'
-import { exportGuard } from '../shared/display'
+import { exportGuard, freezeQuery } from '../shared/display'
 import Panel from '../shared/Panel.vue'
 import { api, can as granted, useCommand, useQuery } from '../shared/requests'
 const titles: Record<string, string> = {
@@ -450,8 +459,25 @@ const filter = () => ({
   historical: historical.value,
   exceptions: tab.value === tabs[4],
 })
+type Snapshot = ReturnType<typeof freezeQuery<ReturnType<typeof filter>>>
+const displayed = shallowRef<Snapshot>()
+let edit = 0
+watch(filter, () => {
+  ++edit
+  displayed.value = undefined
+  comparison.clear()
+  detail.value = undefined
+}, { flush: 'sync' })
+
+function current(snapshot?: Snapshot, row?: Fact) {
+  if (snapshot && snapshot === displayed.value && snapshot.matches(filter(), list.state.data?.stamp) &&
+    (!row || list.state.data?.items?.some((item) => item.id === row.id && item.observation === row.observation))) return true
+  ElMessage.warning('查询条件或数据已变化，请重新查询')
+  return false
+}
 let seq = 0
 async function load(next: number) {
+  displayed.value = undefined
   const ticket = ++seq
   page.value = next
   detail.value = undefined
@@ -463,8 +489,17 @@ async function load(next: number) {
   config.value = { ...center.value.setting }
   if (!center.value.objects?.some((o) => o.table === table.value)) table.value = center.value.objects?.[0]?.table || ''
   if (evidence.value) {
-    await list.request(() => api.browse(filter()))
-    if (ticket === seq && list.state.data?.round) round.value = list.state.data.round
+    const query = filter()
+    const revision = edit
+    await list.request(() => api.browse(query))
+    if (ticket !== seq) return
+    const data = list.state.data
+    if (revision !== edit || !data?.round || !data.stamp || (query.round && data.round !== query.round)) {
+      if (data) list.clear()
+      return
+    }
+    round.value = data.round
+    displayed.value = freezeQuery(query, data.round, data.stamp)
   }
 }
 function selectTable() {
@@ -670,31 +705,38 @@ function dispatch(action: string, id?: string) {
   send(() => (action === 'replay' ? api.replay(input, command(input)) : api.dispatch(input, command(input))))
 }
 async function resolve(row: Fact, action: 'handle' | 'review') {
+  const snapshot = displayed.value
+  if (!current(snapshot, row)) return
   const input = await ElMessageBox.prompt('仅填脱敏核查单号', '核查记录', {
     inputPattern: /^[A-Za-z0-9_-]{3,64}$/,
     inputErrorMessage: '请输入 3–64 位标识',
   }).catch(() => null)
-  if (!input) return
+  if (!input || !current(snapshot, row)) return
   const body = { action, id: row.issue, evidence: input.value }
   send(() => api[action](body, command(body)))
 }
 async function map(row: Fact) {
+  const snapshot = displayed.value
+  if (!snapshot || !current(snapshot, row) || snapshot.query.historical || !row.observation) return
+  const { source, table, round } = snapshot.query
+  const view = snapshot.stamp.split('.')[0] + '.' + row.observation
   const refId = await ElMessageBox.prompt('填写依据编号，如 CHECK-01', '来源映射', { inputPattern: /^[A-Za-z0-9_-]{3,64}$/ }).catch(() => null)
-  if (!refId) return
+  if (!refId || !current(snapshot, row)) return
   const prefix = active.value?.targetPrefix || ''
   const code = await ElMessageBox.prompt('统一编号前缀 ' + prefix + '，解除请输入 UNBIND', '确认目标', {
     inputValidator: (v: string) => v === 'UNBIND' || (v.startsWith(prefix) && v.length > prefix.length && /^[A-Z0-9_-]{1,40}$/.test(v)),
   }).catch(() => null)
-  if (!code) return
+  if (!code || !current(snapshot, row)) return
   const body = {
-    source: source.value,
-    table: table.value,
+    source,
+    table,
     id: row.id,
     basis: refId.value,
     target: code.value === 'UNBIND' ? null : code.value,
-    round: round.value,
+    round,
   }
-  send(() => api.maintain(body, command(body)))
+  const { headers } = command({ body, view })
+  send(() => api.maintain(body, { headers: { ...headers, 'X-G1-View': view } }))
 }
 function approve(row: LinkInfo, decision?: string) {
   const body = {
@@ -710,11 +752,13 @@ function approve(row: LinkInfo, decision?: string) {
   send(() => api[decision === 'withdraw' ? 'maintain' : 'approve'](body, command(body)))
 }
 async function download() {
-  const f = { ...filter(), round: list.state.data?.round || round.value }
+  const snapshot = displayed.value
+  if (!snapshot || !current(snapshot)) return
+  const f = snapshot.query
   try {
     const parts: string[] = []
     const count = list.state.data?.total ?? 0
-    const check = exportGuard(f.round, count, list.state.data?.stamp)
+    const check = exportGuard(f.round, count, snapshot.stamp)
     if (count > (center.value?.policy?.exportLimit || 20000)) {
       ElMessage.warning('超过当前导出行数预算，请缩小筛选范围')
       return
@@ -723,7 +767,7 @@ async function download() {
     let exported = 0
     for (let i = 1; i <= Math.max(1, Math.ceil(count / 100)); i++) {
       const r = await api.export({ ...f, page: i, size: 100 })
-      if (!r.success || !r.data?.items || r.data.round !== f.round) throw Error()
+      if (!current(snapshot) || !r.success || !r.data?.items || r.data.round !== f.round) throw Error()
       const part = r.data.items.map((item) => JSON.stringify(item) + '\n').join('')
       bytes += new TextEncoder().encode(part).length
       if (bytes > 16 * 1024 * 1024) {
@@ -760,6 +804,7 @@ onMounted(async () => {
   if (center.value) config.value = { ...center.value.setting }
 })
 async function compare() {
+  if (!current(displayed.value)) return
   const input = {
     source: source.value,
     table: table.value,
@@ -835,5 +880,22 @@ function backfill(scoped = false) {
   font-weight: 500;
   color: var(--el-text-color-primary);
   white-space: pre-wrap;
+}
+.observation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--el-fill-color-light);
+  overflow-wrap: anywhere;
+}
+.observation dt {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.observation dd {
+  margin: 4px 0 0;
+  font-weight: 500;
 }
 </style>

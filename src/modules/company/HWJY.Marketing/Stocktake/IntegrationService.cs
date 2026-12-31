@@ -147,6 +147,9 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
             var cmd=input.Action??throw Access.Denied();
             if(cmd.Op is "mine" or "desk" && cmd.Op!=(input.Identity is "member" or "dealer"?"mine":"desk"))
                 throw Access.Denied();
+            // Resolve the reward from the authenticated partition, never a client supplied sale.
+            // This read precedes the stock transaction. The reward transaction checks returns again.
+            var reward=cmd.Op is "claim" or "redeem" ? RewardOrigin(link,cmd.Id) : null;
             VerifiedOrder? order=null;
             string? physical=null;
             using(var unit=manager.Begin(DbKeys.AdminDb,isolationLevel:IsolationLevel.ReadCommitted))
@@ -183,6 +186,13 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
                     AND (@p5<>'dealer' OR d.ManagerId=@p6) AND (@p5<>'store' OR s.ManagerId=@p6) FOR SHARE
                     """,r=>true,org,terms.Subject,terms.Dealer,terms.Shop,terms.Region,input.Identity,User.Id).Any())
                     throw Access.Denied();
+                if(reward!=null)
+                {
+                    var purchase=OrderReader.Load(db,terms,reward.Value.Doc);
+                    if(!purchase.Sale.Physical.Contains(reward.Value.Bottle) || purchase.ResalePending ||
+                       purchase.Returns.Any(r=>r.Physical.Contains(reward.Value.Bottle)) ||
+                       purchase.Opened.Contains(reward.Value.Bottle)) throw new Refusal("RewardReview");
+                }
                 if(cmd.Op is "scan" or "returns")
                 {
                     var saleDoc=input.Sale;
@@ -198,6 +208,8 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
                     {
                         if(cmd.Value!=input.Sale || input.Bottle.Length!=64) throw Access.Denied();
                         if(order.ResalePending) throw new Refusal("ResaleReview");
+                        if(ChannelStore.Reserved(saleDoc) && !Mkt04Rights.PhysicalTrial)
+                            throw new Refusal("ParticipationRulePending");
                         cmd=cmd with {Value=saleDoc};
                         physical=input.Bottle;
                     }
@@ -232,7 +244,7 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
                 }
             }
             if(cmd.Op=="returns" && input.Identity=="manager" && order!=null)
-                return Review(link,evidence,order,key,actor);
+                return Review(link,evidence,order,key,actor,input.Page);
             if(cmd.Op=="adopt" && actor.Role=="manager" && long.TryParse(cmd.Id,out var batch) && batch>0)
                 return Adopt(link,evidence,actor,batch,key,input);
             if(cmd.Op is "create" or "save" or "approve" or "publish" or "scan")
@@ -299,7 +311,7 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
             var after=(seq-1)/200*200;
             var page=feed.Read(v,after);
             if(page.Version!=v || page.After!=after || page.Proof!=saved.proof ||
-                page.Items[seq-after-1].Fact!=f || !BatchAdoption.Evaluate(scope,page).SequenceEqual(feed.Results(v,after)) ||
+                !BatchAdoption.Evaluate(scope,page).SequenceEqual(feed.Results(v,after)) || page.Items[seq-after-1].Fact!=f ||
                 feed.Status(key)!=status) throw new Refusal("Revoked");
         }
         else
@@ -335,7 +347,8 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
                         """,origin,binding,digest,payload,user,key.ToString());
                     if(db.Read("SELECT digest FROM mkt_link_adoption WHERE origin=@p0",r=>r.GetString(0),origin).Single()!=digest)
                         throw new Refusal("AdoptionConflict");
-                    results.Add(new {origin,fact.Row,fact.Batch,fact.Revision,fact.Mapping,fact.UnitVersion,
+                    results.Add(new {origin,after=page?.After??0,proof=page?.Proof,sequence=decisions?[i].Sequence,
+                        fact.SourceKey,fact.OriginalVersion,fact.Code,fact.Row,fact.Batch,fact.Revision,fact.Mapping,fact.UnitVersion,
                         fact.Quantity,fact.Unit,fact.Standard,disposition,reason,fact.Digest,
                         next=page?.Next??facts.Length,total=page?.Version.Total??facts.Length});
                 }
@@ -384,8 +397,19 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
         return terms;
     }
 
-    private static object Review(IFreeSql db,OrderEvidence evidence,VerifiedOrder order,Guid key,Actor actor)
+    private static (string Doc,string Bottle)? RewardOrigin(IFreeSql link,string id)
     {
+        using var unit=link.CreateUnitOfWork();
+        var db=new Session((MySqlTransaction)unit.GetOrBeginTransaction());
+        var rows=db.Read("SELECT order_no,physical FROM mkt02_entry WHERE id=@p0",
+            r=>(r.GetString(0),r.GetString(1)),id);
+        unit.Commit();
+        return rows.Count==1 ? rows[0] : throw new Refusal("MissingReward");
+    }
+
+    private static object Review(IFreeSql db,OrderEvidence evidence,VerifiedOrder order,Guid key,Actor actor,int page)
+    {
+        if(page is <1 or >10000) throw new Refusal("Page");
         using var unit=db.CreateUnitOfWork();
         var tx=(MySqlTransaction)unit.GetOrBeginTransaction();
         evidence.Check(tx);
@@ -396,10 +420,13 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
             WHERE binding=@p0 AND sale=@p1 AND task=@p2 FOR SHARE
             """,r=>(Rule:r.GetString(0),Points:r.GetInt32(1),Rebate:r.GetInt32(2),Used:r.GetInt32(3)),
             evidence.Terms.Binding,sale.Doc,sale.Task).SingleOrDefault();
-        if(basis.Rule==null) throw new Refusal("MissingBasis");
+        // Missing terms must not hide a redeemed or claimed benefit. The return remains
+        // in the stock journal. Do not manufacture a financial basis to satisfy the FK.
+        bool missing=basis.Rule==null;
         var trial=ReturnReview.Calculate(evidence.Terms,order,checked((long)basis.Points*sale.Physical.Length),
-            checked((long)basis.Rebate*sale.Physical.Length),basis.Used,basis.Rule);
-        foreach(var row in order.Returns)
+            checked((long)basis.Rebate*sale.Physical.Length),basis.Used,basis.Rule??"PENDING");
+        if(missing) trial=trial with {State="MissingBasis"};
+        foreach(var row in order.Returns.Where(_=>!missing))
         {
             var digest=Store.Hash(Session.Json(row));
             store.Write("""
@@ -409,8 +436,20 @@ public class IntegrationService(UnitOfWorkManagerCloud manager,IUserService user
             if(store.Read("SELECT digest FROM mkt_link_review WHERE sale=@p0 AND return_doc=@p1",
                 r=>r.GetString(0),sale.Doc,row.Doc).Single()!=digest) throw new Refusal("KeyConflict");
         }
+        var affected=order.Returns.SelectMany(row=>row.Physical).ToHashSet();
+        var rights=store.Read("""
+            SELECT e.id,e.campaign,e.revision,e.physical,e.outcome,r.state,r.kind
+            FROM mkt02_entry e LEFT JOIN mkt02_reward r USING(id)
+            WHERE e.order_no=@p0 ORDER BY e.campaign,e.id LIMIT 51 OFFSET @p1 FOR SHARE
+            """,r=>{
+                var physical=r.GetString(3);
+                string state=r.IsDBNull(5)?"none":r.GetString(5);
+                return new {entry=r.GetString(0),campaign=r.GetInt64(1).ToString(),version=r.GetInt32(2),
+                    physical,outcome=r.GetString(4),state,kind=r.IsDBNull(6)?"":r.GetString(6),
+                    reason=Mkt04Rights.Reason(state,affected.Contains(physical),order.Opened.Contains(physical))};
+            },sale.Doc,(page-1)*50);
         unit.Commit();
-        return new {trial,actualPointsDebit=0,actualRebateDebit=0,byOrder=ReturnReview.Eligibility(order,true),
+        return new {rights=rights.Take(50),more=rights.Count>50,trial,actualPointsDebit=0,actualRebateDebit=0,byOrder=ReturnReview.Eligibility(order,true),
             byPhysical=ReturnReview.Eligibility(order,false),sale=sale.Doc,receipt=order.Receipt,order.PriorDocuments,order.ResalePending,task=sale.Task};
     }
 }

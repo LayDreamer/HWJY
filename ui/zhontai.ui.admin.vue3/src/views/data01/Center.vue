@@ -16,7 +16,7 @@
       <main>
         <header>
           <b>数据中台 / {{ section[1] }}</b
-          ><span>隔离联验 · {{ me.tenant }} / {{ me.org }} · {{ me.actor }} <el-button link @click="logout">退出</el-button></span>
+          ><span>{{ integrated ? '本地模拟' : '隔离联验' }} · {{ me.tenant }} / {{ me.org }} · {{ me.actor }} <el-button v-if="!integrated" link @click="logout">退出</el-button></span>
         </header>
         <article>
           <div class="title">
@@ -67,7 +67,7 @@
               >
                 <template #default="{ row }"
                   ><el-tag v-if="key === 'state'" :type="row.state === 'Approved' || row.state === 'Done' ? 'success' : 'info'">{{
-                    row.state
+                    stateNames[row.state] || row.state
                   }}</el-tag
                   ><span v-else>{{ value(row, key) ?? '—' }}</span></template
                 >
@@ -81,6 +81,8 @@
                       labels[a]
                     }}</el-button></template
                   >
+                  <el-button v-if="row.state === 'Pending' && row.maker === me.actor && can('edit')" link @click="act('Withdraw', row)">撤回</el-button>
+                  <el-button v-if="view === 'issues' && can('edit') && row.reason_code === 'MissingUnit'" link type="primary" @click="prepare(row, true)">补单位</el-button>
                   <el-button v-if="kind && can('edit')" link type="primary" @click="edit(row)">修订</el-button>
                   <el-button v-if="kind && row.state === 'Approved' && can('approve')" link @click="act('Expire', row)">失效</el-button>
                   <el-button v-if="view === 'issues' && can('edit') && row.reason_code === 'MissingMapping'" link type="primary" @click="prepare(row)"
@@ -112,10 +114,26 @@
         </article>
       </main>
       <el-drawer :model-value="!!detail" title="记录详情" size="520px" @close="detail = null">
+        <el-alert v-if="detail?.reason_code === 'InvalidAdjustment' || detail?.reason === 'InvalidAdjustment'"
+          title="退货或冲销待核" type="warning" :closable="false"
+          description="按原单行核对每笔调整发生时的商品、规格、单位和换算版本。累计退货不能超过原销售标准量，整笔冲销不得与退货并用。核实前请勿采用。" />
+        <template v-if="detail?.input_line">
+          <h3>原始记录与标准值</h3>
+          <el-descriptions border :column="1">
+            <el-descriptions-item label="来源定位">{{ detail.source }} / {{ detail.instance }} / {{ detail.row_key }}</el-descriptions-item>
+            <el-descriptions-item label="原单及版本">{{ detail.doc }} · {{ detail.original_version }}</el-descriptions-item>
+            <el-descriptions-item label="商品编码">{{ detail.input_line.code }} → {{ detail.standard_id || '待核' }}</el-descriptions-item>
+            <el-descriptions-item label="规格及数量">{{ detail.input_line.spec }} · {{ detail.input_line.quantity ?? '—' }} {{ detail.input_line.unit }}</el-descriptions-item>
+            <el-descriptions-item label="标准数量">{{ detail.output_line?.quantity ?? '待核' }} {{ detail.output_line?.standardUnit }}</el-descriptions-item>
+            <el-descriptions-item label="映射 / 换算版本">{{ detail.map_version || '—' }} / {{ detail.unit_version || '—' }}</el-descriptions-item>
+          </el-descriptions>
+        </template>
         <dl v-for="(v, k) in detail" :key="String(k)">
           <dt>{{ names[String(k)] || k }}</dt>
           <dd>
-            <pre>{{ typeof v === 'object' && v ? JSON.stringify(v, null, 2) : (v ?? '—') }}</pre>
+            <span v-if="k === 'state'">{{ stateNames[String(v)] || v }}</span>
+            <span v-else-if="k === 'reason_code' || k === 'reason'">{{ text[String(v)] ? `${text[String(v)]}（${v}）` : (v || '—') }}</span>
+            <pre v-else>{{ typeof v === 'object' && v ? JSON.stringify(v, null, 2) : (v ?? '—') }}</pre>
           </dd>
         </dl>
       </el-drawer>
@@ -140,7 +158,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { menu, types, sources, names, labels, buttons } from './menu'
 type Row = Record<string, any>
@@ -152,6 +170,10 @@ const token = ref(''),
   total = ref(0),
   rows = ref<Row[]>([]),
   detail = ref<Row | null>(null)
+const integrated = import.meta.env.VITE_HWJY_DEMO === 'synthetic-v1' && window.location.pathname === '/data01/center'
+onMounted(() => {
+  if (integrated) void login()
+})
 const error = ref(''),
   asOf = ref(''),
   busy = ref(false),
@@ -239,7 +261,20 @@ const filters = computed(() =>
         'issue',
       ]
 )
+const stateNames: Record<string, string> = {
+  Pending: '待处理', Withdrawn: '已撤回', Approved: '已批准', Returned: '已驳回', Rejected: '已驳回',
+  Reopened: '已重开', Investigating: '核查中', Handled: '已处理', Retested: '已复测', Closed: '已关闭',
+  Done: '已完成', Running: '执行中', Stale: '版本已变更', Quarantined: '已隔离', Published: '已发布',
+}
 const text: Record<string, string> = {
+  InvalidAdjustment: '退货或冲销待核',
+  AdjustmentMapping: '原单与调整映射不一致',
+  UnitConflict: '换算版本冲突',
+  RuleOverlap: '换算时段重叠',
+  MissingRule: '缺少有效换算规则',
+  QuantityUnit: '数量或单位缺失',
+  MappingConflict: '映射版本冲突',
+  RoundingPending: '换算精度待核',
   MissingMapping: '缺少映射',
   MissingUnit: '缺少换算',
   CodeDrift: '编码漂移',
@@ -262,9 +297,11 @@ function can(g: string) {
   return me.value?.grants.includes(g)
 }
 async function request(path: string, data?: Row) {
+  const access = integrated ? (await import('/@/stores/userInfo')).useUserInfo().getTokenInfo()?.accessToken : token.value
+  if (!access) throw Error('请先登录')
   const response = await fetch('/api/data01/v1/' + path, {
     method: data ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + token.value, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
     body: data ? JSON.stringify(data) : undefined,
   })
   const result = await response.json().catch(() => ({}))
@@ -283,6 +320,13 @@ async function login() {
   }
 }
 function logout() {
+  ++sequence
+  loaded = undefined
+  busy.value = false
+  error.value = ''
+  total.value = 0
+  asOf.value = ''
+  bulk.value = false
   me.value = null
   token.value = ''
   detail.value = null
@@ -309,28 +353,35 @@ function filter() {
   }
 }
 let sequence = 0
+let loaded: string | undefined
 async function load(n = page.value) {
   page.value = n
   const turn = ++sequence
+  loaded = undefined
+  detail.value = null
   busy.value = true
   error.value = ''
   rows.value = []
   try {
-    const result = await request('query', filter())
+    const query = filter()
+    const result = await request('query', query)
     if (turn !== sequence) return
+    loaded = JSON.stringify(query)
     rows.value = result.items
     total.value = result.total
     asOf.value = new Date(result.asOf).toLocaleString()
-    if (view.value === 'home')
-      totals.value = await Promise.all(
+    if (view.value === 'home') {
+      const summary = await Promise.all(
         ['objects', 'approval', 'issues', 'jobs'].map(async (key) => ({
           key,
           label: key === 'approval' ? '待审规则' : menu.find((i) => i[0] === key)![1],
           total: (await request('query', { view: key, size: 1 })).total,
         }))
       )
+      if (turn === sequence) totals.value = summary
+    }
   } catch (e) {
-    error.value = String(e)
+    if (turn === sequence) error.value = String(e)
   } finally {
     if (turn === sequence) busy.value = false
   }
@@ -355,9 +406,11 @@ async function replay(r: Row) {
   }
 }
 async function act(action: string, r: Row) {
+  const turn = sequence
   try {
     const { value: evidence } = await ElMessageBox.prompt('请输入处理依据编号', labels[action], { inputPattern: /^[\w.-]{1,40}$/ })
     const at = action === 'Expire' ? (await ElMessageBox.prompt('未来失效时间，含时区', '失效')).value : undefined
+    if (turn !== sequence || !rows.value.includes(r)) throw Error('记录已变化，请刷新')
     await request('command', { action, evidence, id: ['Check', 'Rebuild'].includes(action) ? r.batch : r.id, at })
     if (action === 'Rebuild') return replay(r)
     ElMessage.success('操作已记录')
@@ -371,9 +424,18 @@ function edit(r?: Row) {
   dict.value = JSON.stringify(r?.spec.dictionary || {})
   editing.value = true
 }
-async function prepare(r: Row) {
+async function prepare(r: Row, unit = false) {
+  const turn = sequence
   try {
     const item = (await request('query', { view: 'trace', id: r.latest_fact })).items[0]
+    if (!item || turn !== sequence) throw Error('请重新查询')
+    if (unit) {
+      open('units')
+      edit()
+      Object.assign(form.value, { objectType: item.object_type, spec: item.input_line.spec, unit: item.input_line.unit })
+      ElMessage.info('请按证据核对标准标识、换算比例及生效时段')
+      return
+    }
     open('mappings')
     edit()
     Object.assign(form.value, {
@@ -419,7 +481,12 @@ async function submitBatch() {
 }
 async function download() {
   try {
-    const result = await request('export', filter())
+    const turn = sequence
+    const snapshot = loaded
+    if (!snapshot || snapshot !== JSON.stringify(filter())) throw Error('请先按当前条件查询')
+    const result = await request('export', JSON.parse(snapshot))
+    if (turn !== sequence || snapshot !== JSON.stringify(filter()) || JSON.stringify(result.items) !== JSON.stringify(rows.value))
+      throw Error('列表或权限已变化，请刷新后导出')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(result.items, null, 2)], { type: 'application/json' }))
     a.download = 'D01-' + view.value + '.json'
@@ -573,7 +640,9 @@ section,
 }
 dl {
   display: grid;
-  grid-template-columns: 120px auto;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
   border-bottom: 1px solid #edf0f4;
   padding-bottom: 10px;
 }
