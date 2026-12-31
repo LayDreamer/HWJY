@@ -1,0 +1,21 @@
+{
+  "Scope": {
+    "Source": "Nc",
+    "Instance": "hwjy_src01_Nc",
+    "Company": 901,
+    "Org": "Nc-ORG",
+    "Book": "Nc-BOOK"
+  },
+  "Synthetic": true,
+  "Formal": false,
+  "Approval": "SYNTHETIC-ONLY",
+  "Objects": [
+    "Voucher",
+    "Entry"
+  ],
+  "Page": 2,
+  "TimeoutMs": 1500,
+  "Retries": 1,
+  "FirstPeriod": "2026-01",
+  "LastPeriod": "2026-12"
+}

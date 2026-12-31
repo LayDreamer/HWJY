@@ -80,6 +80,7 @@ internal static partial class Lab
             await Until(() => Signaled("ready-" + mode), mode);
         }
         Report("T17", "isolated hosts api/enabled=0 worker/disabled=0 worker/enabled=1 graceful exit=0");
+        await StopDuringDelivery();
         for (int round = 1; round <= 3; round++)
         {
             string prefix = $"r{round}-";
@@ -88,6 +89,26 @@ internal static partial class Lab
         }
         await Failures();
         await Batch();
+    }
+
+    static async Task StopDuringDelivery()
+    {
+        const string id = "graceful-stop";
+        Publish(id);
+        using (var worker = new Child("cancel-in-flight", id))
+        {
+            await Until(() => Signaled("executing-" + id), "in-flight delivery");
+            Check(Status(id) == "Processing", "missing active lease");
+        } // The normal child shutdown path requests StopAsync and checks exit code zero.
+        Check(Signaled("cancelled-" + id), "consumer missed cancellation");
+        Check(Results(id) == 0 && Count("pub_inbox", Row(id)) == 0, "partial cancelled delivery");
+        using (var recovery = new Child("worker", id + "-recovery"))
+        {
+            await Until(() => Status(id) == "Succeeded", "recover cancelled delivery");
+        }
+        Once(id);
+        Check(Count("pub_outbox", Row(id) + " AND attempt_count=2") == 1, "unexpected redelivery");
+        Report("T18", "in-flight stop cancelled=1 partial=0 restart attempts=2 inbox=1 effect=1");
     }
 
     static async Task Contention(string p)

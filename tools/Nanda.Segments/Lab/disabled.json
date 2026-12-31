@@ -1,0 +1,21 @@
+{
+  "Enabled": false,
+  "Mode": "SyntheticOnly",
+  "ApprovedPlan": null,
+  "TaskVersion": 1,
+  "ConfigVersion": 1,
+  "Revision": 0,
+  "Instance": null,
+  "Company": null,
+  "Scope": {},
+  "Limits": {
+    "Page": 500, "Width": 10000, "Pages": 4096, "Segments": 2048,
+    "Rows": 500000, "Bytes": 536870912, "Seconds": 900, "Lease": 90, "Attempts": 6
+  },
+  "SourceSecretRef": null,
+  "TargetSecretRef": null,
+  "CenterProtocol": null,
+  "TrustRoot": null,
+  "WindowsService": false,
+  "Schedule": false
+}

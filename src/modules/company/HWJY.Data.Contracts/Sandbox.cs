@@ -13,7 +13,17 @@ public record Fact(string Id,string Observation,string Fields,string Note,string
 public record EvidencePage(string Round,int Total,List<Fact> Items,string? Summary,string Stamp);
 public record LinkInfo(string Id,string ObjectName,string Row,string? Target,string Basis,string? Start,string? End,string Creator,string? Reviewer,string Round,string? Disposition,string? Effective);
 public record Center(string Instance,string Company, ScopeSetting Setting,List<ObjectInfo> Objects,Page<TaskState> Tasks,Page<RunInfo> Runs,
-    Page<LinkInfo> Mappings,int Pending,int Backlog,int Failures,int Governed,int Issues,string? Pulse,PolicyInfo Policy);
+    Page<LinkInfo> Mappings,int Pending,int Backlog,int Failures,int Governed,int Issues,string? Pulse,PolicyInfo Policy)
+{
+    public string Collector { get; init; } = "Unknown";
+    public string? LeaseUntil { get; init; }
+    public string? NextDue { get; init; }
+    public string? AgentHeartbeat { get; init; }
+    public string AgentState { get; init; } = "Unknown";
+    public string Preflight { get; init; } = "Unavailable";
+    public string? CheckedAt { get; init; }
+    public string? LastActivity { get; init; }
+}
 
 public record Selection(string Table,string First,string Last);
 public record Dataset(string Source,string Company,string Instance,string Group,string Round,string TargetPrefix,string Family);

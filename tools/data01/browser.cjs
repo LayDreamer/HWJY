@@ -1,0 +1,72 @@
+const {chromium}=require('playwright-core')
+const path=require('node:path'), assert=require('node:assert/strict')
+module.exports=async({root,env})=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking']})
+ let step='startup'
+ try{
+  const page=await browser.newPage({viewport:{width:1510,height:915},locale:'zh-CN'})
+  await page.route('**/*',r=>r.request().url().startsWith(root+'/')?r.continue():r.abort())
+  page.setDefaultTimeout(6000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.name))
+  page.on('response',r=>{if(r.status()>=400)errors.push(r.status())})
+  const btn=name=>page.getByRole('button',{name,exact:true}).first()
+  const shot=async name=>{await page.waitForTimeout(420);await page.screenshot({path:path.join(env.D01_SCREEN,name+'.png')})}
+  const login=async role=>{
+   await page.goto(root)
+   await page.getByPlaceholder('访问凭证').fill(env['D01_'+role])
+   await btn('进入工作台').click()
+   await page.locator('main .el-table__row').first().waitFor()
+  }
+  const tab=async name=>{
+   step=name
+   await Promise.all([page.waitForResponse(r=>r.url().endsWith('/query')),page.locator('aside').getByText(name,{exact:true}).click()])
+   await page.waitForTimeout(180)
+  }
+  await login('maker')
+  await shot('01-overview')
+  for(let name of ['标准对象','合并候选','来源映射','映射审批','字段映射','单位换算','质量问题','发布批次','治理任务','治理历史','数据对账','来源追溯','操作审计'])await tab(name)
+  await tab('来源映射')
+  await btn('新增来源映射').click()
+  for(let [key,value] of Object.entries({'标准标识':'STD01','实例':'S1','来源键':'WEB01','原编码':'WEB01','生效':'2024-01-01T00:00:00Z','截止':'2030-01-01T00:00:00Z','依据':'WEB-EV'}))
+   await page.locator('.el-dialog').getByPlaceholder(key,{exact:true}).fill(value)
+  await shot('02-submit')
+  await btn('提交审批').click()
+  await page.getByText('已提交复核').waitFor()
+  await login('checker')
+  await tab('映射审批')
+  await page.getByPlaceholder('搜索编码、名称或单号').fill('WEB01')
+  await btn('查询').click()
+  await page.locator('.el-table__row').nth(1).waitFor({state:'detached'})
+  await btn('通过').click()
+  await page.locator('.el-message-box input').fill('WEB-CHECK')
+  await page.locator('.el-message-box .el-button--primary').click()
+  await page.getByText('操作已记录').waitFor()
+  await login('maker')
+  await tab('质量问题')
+  await shot('03-issues')
+  await btn('详情').click()
+  await page.locator('.el-drawer').waitFor()
+  await page.keyboard.press('Escape')
+  await tab('数据对账')
+  await shot('04-balance')
+  await page.locator('.el-table__row').filter({has:page.getByText('1000',{exact:true})}).first().getByRole('button',{name:'追溯'}).click()
+  await page.locator('h1').getByText('来源追溯').waitFor()
+  await page.locator('.el-table__row').first().waitFor()
+  await page.locator('.btn-next').click()
+  await page.waitForTimeout(400)
+  await shot('05-trace')
+  let [download]=await Promise.all([page.waitForEvent('download'),btn('导出本页').click()])
+  assert.equal(download.suggestedFilename(),'D01-trace.json')
+  await tab('发布批次')
+  await btn('重放').click()
+  await page.locator('h1').getByText('治理任务').waitFor()
+  await login('limited')
+  await tab('映射审批')
+  assert.equal(await btn('通过').count(),0)
+  assert.equal(await btn('导出本页').count(),0)
+  assert.deepEqual(errors,[])
+  console.log('Chrome 14 views, create, approve, detail, trace, next page, export, replay, limited PASS')
+ }catch(e){console.log('browser step',step,e.name,e.stack.split('\n').filter(x=>x.includes('browser.cjs:')).slice(0,2));throw Error('browser failure')}
+ finally{await browser.close()}
+}

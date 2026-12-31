@@ -10,7 +10,7 @@ internal sealed class Store(Session db, Access actor)
 {
     private static StockFault Missing() => new("Missing","id","原单不存在或超出可见范围");
     internal static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-    private Sheet Load(string id, bool write)
+    internal Sheet Load(string id, bool write)
     {
         if (!long.TryParse(id,NumberStyles.None,CultureInfo.InvariantCulture,out var key) || key<=0 || id!=key.ToString())
             throw Missing();
@@ -19,6 +19,7 @@ internal sealed class Store(Session db, Access actor)
             """ + (write ? " FOR UPDATE" : " FOR SHARE"), r => Decode<Sheet>(r.GetString(0)),
             actor.Org,actor.Subject,actor.Owner,key).SingleOrDefault();
         if (row == null || !actor.CanSee(row.Plan.Category)) throw Missing();
+        CheckParties(row.Plan);
         return row;
     }
 
@@ -46,7 +47,11 @@ internal sealed class Store(Session db, Access actor)
             """,r=>Decode<Sheet>(r.GetString(0)),actor.Org,actor.Subject,actor.Owner,keyword,
             actor.Duty switch { "warehouse"=>"factory","delegate" or "sales"=>"channel", _=>"all" });
         if (rows.Count>2000) throw new StockFault("Limit","keyword","请缩小范围后再查询");
-        var visible = rows.Where(x=>actor.CanSee(x.Plan.Category)).ToList();
+        var visible = rows.Where(x=>{
+            if(!actor.CanSee(x.Plan.Category)) return false;
+            try { CheckParties(x.Plan); return true; }
+            catch(StockFault) { return false; }
+        }).ToList();
         var counts = new[] {"included","missing","pending","duplicate","outside"}
             .ToDictionary(state=>state,state=>visible.Count(x=>x.Coverage==state));
         counts["zero"] = visible.Count(x=>x.Count?.Total==0);
@@ -55,10 +60,27 @@ internal sealed class Store(Session db, Access actor)
         return new(matches.Length,matches.Skip((input.Page-1)*input.Size).Take(input.Size).Select(x=>x.View(actor)).ToArray(),counts);
     }
 
+    internal void CheckParties(Plan p)
+    {
+        if(p.Dealer==null && p.Shop==null && (!IntegrationService.Enabled || !p.Category.StartsWith("channel",StringComparison.Ordinal))) return;
+        if(!ChannelService.Enabled || p.Category!="channel1" || string.IsNullOrWhiteSpace(p.Dealer) || string.IsNullOrWhiteSpace(p.Shop))
+            throw Access.Denied();
+        if(!db.Read("""
+            SELECT d.Code,s.Code,s.ManagerId FROM mkt_ch_party d JOIN mkt_ch_party s
+              ON d.SubjectId=s.SubjectId AND d.OrgId=s.OrgId AND s.ParentCode=d.Code AND s.Region=d.Region
+            WHERE d.OrgId=@p0 AND d.SubjectId=@p1 AND d.Code=@p2 AND s.Code=@p3 AND d.ManagerId=@p4
+              AND d.Tier=1 AND s.Tier=3 AND d.Enabled=1 AND s.Enabled=1
+              AND UTC_DATE() BETWEEN d.Starts AND d.Ends AND UTC_DATE() BETWEEN s.Starts AND s.Ends FOR SHARE
+            """,r=>r.GetString(0)==p.Dealer && r.GetString(1)==p.Shop &&
+              (actor.Duty is not ("delegate" or "sales") || r.GetInt64(2)==actor.User),
+              actor.Org,actor.Subject,p.Dealer,p.Shop,actor.Owner).SingleOrDefault()) throw Access.Denied();
+    }
+
     private Sheet Prepare(Plan p)
     {
         var snapshot = StockRules.Freeze(p, actor.Subject.ToString(), actor.Org.ToString());
         if (!actor.CanSee(p.Category)) throw Access.Denied();
+        CheckParties(p);
         // A pending observation is not an authority and must not crowd out an independently verified snapshot.
         if (snapshot.Authority != "PENDING")
         {
@@ -104,7 +126,7 @@ internal sealed class Store(Session db, Access actor)
         return task;
     }
 
-    private void CheckSource(Sheet task)
+    internal void CheckSource(Sheet task)
     {
         var s = task.Snapshot;
         var p = task.Plan;
@@ -158,10 +180,10 @@ internal sealed class Store(Session db, Access actor)
         var task = input is CreateInput create ? Prepare(create.Plan) : Load(id,true);
         if (Replay(request,digest) is Receipt previous) return previous;
         if (task.Revision!=version) throw new StockFault("Stale","version","原单已更新，请刷新后核对");
-        if (proof != null || JointReview.Checks(input) && JointReview.Required(task))
+        if (JointReview.Checks(input))
         {
             CheckSource(task);
-            JointReview.RequireMatch(proof, task);
+            if (JointReview.Required(task) || proof != null) JointReview.RequireMatch(proof, task);
         }
         if (input is not CheckInput || task.BatchKey==null)
         {

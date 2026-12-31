@@ -13,8 +13,16 @@ public sealed record Lease(long Id, string Consumer, string Owner, long Token, i
 public sealed class LeaseLostException : Exception;
 public sealed class ContentConflictException : Exception;
 
+// Supplied by the composition root for a physically scoped, local queue.
+// Implementations lock eligible source rows in the same transaction as the lease.
+public interface ILocalQueueScope
+{
+    long[] Select(IUnitOfWork unit, int take, long? completing);
+}
+
 public sealed class MessageStore(IFreeSql main, MessagingOptions options) : IOutboxWriter
 {
+    public ILocalQueueScope? Scope { get; init; }
     public const string ClaimSql = """
         SELECT id,consumer_key,fencing_token,attempt_count,event_id,event_type,schema_version,
                aggregate_key,business_id,payload,trace_id,digest,request_id
@@ -92,7 +100,18 @@ public sealed class MessageStore(IFreeSql main, MessagingOptions options) : IOut
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         using var unit = Begin();
         var claimed = new List<Lease>();
-        using (var cmd = Command(unit, ClaimSql, ("take", Math.Clamp(take, 1, options.BatchSize))))
+        var size = Math.Clamp(take, 1, options.BatchSize);
+        var sql = ClaimSql;
+        var args = new List<(string, object?)> { ("take", size) };
+        if (Scope != null)
+        {
+            var ids = Scope.Select(unit, size, null);
+            if (ids.Length == 0) return claimed;
+            var names = ids.Select((id, i) => $"candidate{i}").ToArray();
+            for (int i = 0; i < ids.Length; ++i) args.Add((names[i], ids[i]));
+            sql = sql.Replace("WHERE due_at", $"WHERE id IN (@{string.Join(",@", names)}) AND due_at");
+        }
+        using (var cmd = Command(unit, sql, args.ToArray()))
         using (var r = cmd.ExecuteReader())
             while (r.Read())
                 claimed.Add(new(r.GetInt64(0), r.GetString(1), owner, r.GetInt64(2) + 1, r.GetInt32(3) + 1,
@@ -187,6 +206,8 @@ public sealed class MessageStore(IFreeSql main, MessagingOptions options) : IOut
     internal async Task<bool> CommitAsync(Lease lease, ILocalConsumer? handler, CancellationToken ct)
     {
         using var unit = Begin();
+        if (Scope != null && !Scope.Select(unit, 1, lease.Id).Contains(lease.Id))
+            throw new LeaseLostException();
         bool fresh = Record(unit, lease);
         if (fresh && handler != null) await handler.ApplyAsync(unit, lease.Message, ct);
         ct.ThrowIfCancellationRequested();

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HWJY.Collector.Core/HWJY.Collector.Core.csproj" />
+    <Compile Include="../HWJY.Collector.Nanda/NandaSnapshot.cs;../HWJY.Collector.Nanda/NandaStore.cs;../HWJY.Collector.Nanda/CaptureSession.cs" />
+  </ItemGroup>
+</Project>

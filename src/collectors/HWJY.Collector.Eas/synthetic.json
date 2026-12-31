@@ -1,0 +1,23 @@
+{
+  "Scope": {
+    "Source": "Eas",
+    "Instance": "hwjy_src01_Eas",
+    "Company": 901,
+    "Org": "Eas-ORG",
+    "Book": "Eas-BOOK"
+  },
+  "Synthetic": true,
+  "Formal": false,
+  "Approval": "SYNTHETIC-ONLY",
+  "Objects": [
+    "Document",
+    "Detail",
+    "Voucher",
+    "Entry"
+  ],
+  "Page": 2,
+  "TimeoutMs": 1500,
+  "Retries": 1,
+  "FirstPeriod": "2026-01",
+  "LastPeriod": "2026-12"
+}

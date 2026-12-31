@@ -30,6 +30,10 @@ using System.Text.Encodings.Web;
 
 var workerMode = args.Any(arg => string.Equals(arg, "--worker", StringComparison.OrdinalIgnoreCase));
 var trialProfile = TrialModules.Resolve(workerMode);
+var combined = Environment.GetEnvironmentVariable("HWJY_I02");
+if(combined!=null && (combined!="split-v1" || trialProfile.Enabled!="A05" || !IntegrationService.Enabled ||
+    Environment.GetEnvironmentVariable("HWJY_MKT03")!="trial-v1")) throw new InvalidOperationException("I02.Isolation");
+var verifiedPubWorker = false;
 var traceLab = trialProfile.Enabled == "A03";
 var reviewLab = trialProfile.Enabled == "A04";
 var designLab = trialProfile.Enabled == "A06";
@@ -105,6 +109,16 @@ var host = new HostApp(new HostAppOptions
                 throw new InvalidOperationException("G1.UnsafeConfiguration");
             context.Services.AddLocalCollection(localCollection);
         }
+        // The optional PUB worker owns a separate cloud. Verify both databases before AddDb,
+        // without registering catalog controllers or enabling any trial module on the worker.
+        if (workerMode && context.Environment.IsDevelopment() &&
+            Environment.GetEnvironmentVariable("HWJY_PUB01") == "1" &&
+            Environment.GetEnvironmentVariable("DB_HOST") == "db" &&
+            Environment.GetEnvironmentVariable("DB_PORT") == "33307")
+        {
+            CatalogStartup.Verify(context.Configuration);
+            verifiedPubWorker = true;
+        }
         if (CatalogEnabled(context))
         {
             CatalogStartup.Verify(context.Configuration);
@@ -122,6 +136,32 @@ var host = new HostApp(new HostAppOptions
     ConfigurePostServices = context =>
     {
         Hwjy.Messaging.Registration.AddReliableMessaging(context.Services, context.Configuration, workerMode);
+        if (trialProfile.Enabled == "A05" && ChannelService.Enabled)
+        {
+            if(IntegrationService.Enabled)
+            {
+                context.Services.AddSingleton<HWJY.Data.Contracts.IGovernedProducts, HWJY.Data.Data01.GovernedProducts>();
+                if(combined!=null)
+                {
+                    context.Services.AddSingleton<TrialFeedRuntime>();
+                    context.Services.AddSingleton(p=>new LocalData(p.GetRequiredService<TrialFeedRuntime>()));
+                    context.Services.AddScoped<HWJY.Data.Contracts.IBatchFeed>(p=>{
+                        var ctx=p.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext;
+                        if(ctx?.Items["I02.Scope"] is not HWJY.Data.Contracts.Data01.Scope s ||
+                           !Equals(ctx.Items["P0.AuthorizedOrg"],ctx.Items["I02.Org"]))
+                            throw new InvalidOperationException("I02.Denied");
+                        return new HWJY.Data.Data01.BatchFeed(p.GetRequiredService<LocalData>(),s);
+                    });
+                }
+                context.Services.AddSingleton<LinkRuntime>();
+                context.Services.AddSingleton<ILinkDirectory>(p=>p.GetRequiredService<LinkRuntime>());
+                context.Services.AddSingleton<Hwjy.Messaging.ILocalQueueScope>(_ => new PlatformQueue());
+                context.Services.AddSingleton<ILinkRuntime>(p=>p.GetRequiredService<LinkRuntime>());
+                context.Services.AddHostedService(p=>p.GetRequiredService<LinkRuntime>());
+            }
+            context.Services.AddScoped<Hwjy.Messaging.Contracts.IConsumer, StockProjection>();
+            context.Services.AddHostedService<Hwjy.Messaging.MessageWorker>();
+        }
 
         //添加cap事件总线
         var appConfig = AppInfo.GetRequiredService<AppConfig>(false);
@@ -293,7 +333,7 @@ var host = new HostApp(new HostAppOptions
             && Environment.GetEnvironmentVariable("HWJY_PUB01_SERVER") != null;
         var developmentStack = localCollection == null && Environment.GetEnvironmentVariable("DB_HOST") == "mysql"
             && Environment.GetEnvironmentVariable("DB_PORT") == "3306";
-        if ((env.IsDevelopment() && (trial || developmentStack || trialProfile.Profile != null)) || env.IsEnvironment("G2Isolated"))
+        if ((env.IsDevelopment() && (trial || verifiedPubWorker || developmentStack || trialProfile.Profile != null)) || env.IsEnvironment("G2Isolated"))
         {
             var databases = app.Services.GetRequiredService<FreeSql.FreeSqlCloud>();
             app.Lifetime.ApplicationStopped.Register(((IDisposable)databases).Dispose);

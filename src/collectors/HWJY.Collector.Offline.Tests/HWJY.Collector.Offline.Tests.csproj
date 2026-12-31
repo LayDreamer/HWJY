@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HWJY.Collector.Ets/HWJY.Collector.Ets.csproj" />
+    <ProjectReference Include="../HWJY.Collector.Nc/HWJY.Collector.Nc.csproj" />
+    <ProjectReference Include="../HWJY.Collector.Eas/HWJY.Collector.Eas.csproj" />
+    <ProjectReference Include="../HWJY.Collector.Oa/HWJY.Collector.Oa.csproj" />
+  </ItemGroup>
+</Project>

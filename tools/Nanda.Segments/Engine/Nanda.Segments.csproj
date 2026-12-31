@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <PropertyGroup>
+    <CollectorRoot Condition="'$(CollectorRoot)'==''">../../../src/collectors</CollectorRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(CollectorRoot)/HWJY.Collector.Core/HWJY.Collector.Core.csproj" />
+    <InternalsVisibleTo Include="Lab" /><InternalsVisibleTo Include="HWJY.Collector.Collect02.Tests" />
+    <InternalsVisibleTo Include="Tests" />
+  </ItemGroup>
+</Project>

@@ -1,10 +1,19 @@
-# From G103/Source in a dedicated pwsh with the R3 binaries. Disposable servers only.
-param([switch]$EnableLocalMock)
+# Run from Source in a dedicated pwsh. Disposable, loopback-only, separate ODS.
+param([switch]$EnableLocalMock,[string]$AgentDirectory,[switch]$Browser)
 $ErrorActionPreference='Stop'
-if(!$EnableLocalMock -or $env:HWJY_FORMAL_PROFILE -or $env:HWJY_G1_LOCAL -or $env:DOCKER_HOST -or
+if(!$AgentDirectory -or !$EnableLocalMock -or $env:HWJY_FORMAL_PROFILE -or $env:HWJY_G1_LOCAL -or $env:DOCKER_HOST -or
    (docker --context desktop-linux context inspect desktop-linux --format '{{.Endpoints.docker.Host}}') -ne 'npipe:////./pipe/dockerDesktopLinuxEngine'){throw 'Local Docker only'}
 $tag=[guid]::NewGuid().ToString('N')
-$dir=[IO.Directory]::CreateDirectory("$pwd/../R3/tls-$tag").FullName
+$root=[IO.Path]::GetFullPath("$pwd/../Temp/HWJY-G1-READY-02")
+if($AgentDirectory){
+ $AgentDirectory=(Resolve-Path -LiteralPath $AgentDirectory).Path
+ if(!$AgentDirectory.StartsWith("$root\") -or !(Test-Path "$AgentDirectory/HWJY.Collector.Nanda.Agent.dll")){throw 'Local publish required'}
+ $root=Split-Path $AgentDirectory
+}
+$dir=[IO.Directory]::CreateDirectory("$root/tls-$tag").FullName
+icacls $dir /inheritance:r /grant:r "$([Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F" 'SYSTEM:(OI)(CI)F' | Out-Null
+if($LASTEXITCODE){throw 'Private trial directory required'}
+Write-Host "TLS batch $tag"
 $env:MYSQL_ROOT_PASSWORD=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
 $fixturePassword=$env:MYSQL_ROOT_PASSWORD
 $env:MYSQL_PWD=$fixturePassword
@@ -30,16 +39,17 @@ chown mysql /tmp/server.key /tmp/server.crt /tmp/ca.pem
 exec docker-entrypoint.sh mysqld --ssl-ca=/tmp/ca.pem --ssl-cert=/tmp/server.crt --ssl-key=/tmp/server.key --character-set-server=utf8mb4 --collation-server=utf8mb4_bin
 '@
 try{
- foreach($k in 'source','control'){
+ foreach($k in 'source','control','ods'){
   $img=if($k -eq 'source'){'mysql:5.7.44'}else{'mysql:8.4.11'}
-  $id=docker --context desktop-linux run --pull never -d --rm --label "hwjy.formal-proof=$tag" --memory 640m -p 127.0.0.1::3306 -e MYSQL_ROOT_PASSWORD --entrypoint sh $img -c ($boot.Replace([string][char]13,''))
+  $id=docker --context desktop-linux run --pull never -d --rm --tmpfs /var/lib/mysql:rw,size=512m --network bridge --label hwjy.task=HWJY-G1-READY-02 --label "hwjy.temporary=$k" --label "hwjy.formal-proof=$tag" --memory 1024m -p 127.0.0.1::3306 -e MYSQL_ROOT_PASSWORD --entrypoint sh $img -c ($boot.Replace([string][char]13,''))
   if($LASTEXITCODE -or $id -notmatch '^[0-9a-f]{64}$'){throw 'Server creation'}
   $servers[$k]=@{id=$id}
   $bind=docker --context desktop-linux port $id 3306/tcp
   if($bind -notmatch '^127\.0\.0\.1:(\d+)$'){throw 'Binding'}
   $servers[$k].port=[int]$Matches[1]
+  docker --context desktop-linux inspect $id --format '{{.Id}} {{.Image}} {{.Name}} {{json .HostConfig.Tmpfs}} {{json .NetworkSettings.Ports}}' >> "$dir/instances.txt"
  }
- foreach($k in 'source','control'){
+ foreach($k in 'source','control','ods'){
   $id=$servers[$k].id
   for($i=0;$i -lt 48;$i++){
    $uuid=docker --context desktop-linux exec -e MYSQL_PWD $id mysql -uroot '--host=127.0.0.1' -BN -e 'SELECT @@server_uuid' 2>$null
@@ -54,6 +64,8 @@ try{
  }
  $sdb=$servers.source.id
  $mdb=$servers.control.id
+ $odb=$servers.ods.id
+ $env:PROOF_ODS_UUID=$servers.ods.uuid
  Invoke-ProofSql $sdb (Get-Content database/mysql/g1-local/history.sql -Raw)
  Invoke-ProofSql $sdb (Get-Content database/mysql/g1-local/history.fixture.sql -Raw)
  $structure=Invoke-ProofSql $sdb "SELECT COUNT(DISTINCT table_name),COUNT(*) FROM information_schema.columns WHERE table_schema='hwjy_nd_history'; SELECT COUNT(DISTINCT table_name,index_name) FROM information_schema.statistics WHERE table_schema='hwjy_nd_history';"
@@ -61,8 +73,10 @@ try{
  Write-Host 'History DDL tables=40 columns=516 indexes=84 PASS'
  Invoke-ProofSql $mdb @"
 CREATE DATABASE hw_main COLLATE utf8mb4_0900_bin;
-CREATE DATABASE hw_ods COLLATE utf8mb4_bin;
 CREATE DATABASE hw_log COLLATE utf8mb4_0900_bin;
+"@
+ Invoke-ProofSql $odb @"
+CREATE DATABASE hw_ods COLLATE utf8mb4_bin;
 CREATE USER 'g1_def'@'%' ACCOUNT LOCK;
 GRANT SELECT,INSERT,UPDATE,EXECUTE ON hw_ods.* TO 'g1_def'@'%';
 "@
@@ -82,7 +96,7 @@ GRANT SELECT,INSERT,UPDATE,EXECUTE ON hw_ods.* TO 'g1_def'@'%';
  }
  foreach($b in $profile.connections){
   $src=$b.database -eq 'source'
-  $k=if($src){'source'}else{'control'}
+  $k=if($src){'source'}elseif($b.database -eq 'ods'){'ods'}else{'control'}
   $b.database=if($src){'hwjy_nd_history'}else{'hw_'+$b.database}
   $b.host='127.0.0.1'
   $b.port=$servers[$k].port
@@ -99,6 +113,16 @@ GRANT SELECT,INSERT,UPDATE,EXECUTE ON hw_ods.* TO 'g1_def'@'%';
   }
   Invoke-ProofSql $servers[$k].id "CREATE USER '$($b.user)'@'%' IDENTIFIED BY '$pass' REQUIRE SSL;$rights"
  }
+ $agentConnections=@($profile.connections | Where-Object role -Match '^g1_nd_\w+_(read|agent)$')
+ $profile.connections=@($profile.connections|Where-Object role -NotMatch '^g1_nd_\w+_(read|agent)$')
+ foreach($s in $profile.sources){$s.expectedServer=$servers.source.uuid}
+ $agentSecrets=@{}
+ foreach($b in $agentConnections){
+  $agentSecrets[$b.secretRef]=[Environment]::GetEnvironmentVariable($b.secretRef)
+  Remove-Item -LiteralPath "Env:$($b.secretRef)"
+ }
+ $env:HWJY_CA_SOURCE=$null
+ $env:HWJY_G1_CHANNEL=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
  $env:HWJY_FORMAL_PROFILE="$dir/profile.json"
  $profile | ConvertTo-Json -Depth 15 -Compress | Set-Content $env:HWJY_FORMAL_PROFILE -Encoding utf8NoBOM
  $env:HWJY_PROFILE_SHA256=(Get-FileHash $env:HWJY_FORMAL_PROFILE).Hash.ToLowerInvariant()
@@ -150,7 +174,20 @@ GRANT INSERT,UPDATE(state,attempt_no,holder_id,fencing_token,lease_until,confirm
    $sql+="GRANT EXECUTE ON PROCEDURE hw_ods.sp_nd_$proc TO 'g1_$($s.alias)_agent'@'%';"
   }
  }
- Invoke-ProofSql $mdb $sql
+ foreach($grant in $sql.Split(';',[StringSplitOptions]::RemoveEmptyEntries)){
+  if($grant.Trim()){
+   if($grant -match ' ON (PROCEDURE )?hw_ods\.'){$odsGrants+="$grant;"}else{$mainGrants+="$grant;"}
+  }
+ }
+ Invoke-ProofSql $mdb $mainGrants
+ Invoke-ProofSql $odb $odsGrants
+ if($profile.connections.Count -ne 7 -or (Get-ChildItem Env:HWJY_SECRET_ND_*) -or $env:HWJY_CA_SOURCE){throw 'Source binding leak'}
+ . "$PSScriptRoot/AgentProof.ps1"
+ try{
+  $env:MYSQL_PWD=$fixturePassword
+  & dotnet tools/g1/Proof/bin/Release/net10.0/Hwjy.G1.Proof.dll register
+  if($LASTEXITCODE){throw 'Registration'}
+ }finally{$env:MYSQL_PWD=$null}
  # Test trust before any permission, schema or plan faults. Preflight opens
  # g1_govern first. Check the same live MySQL endpoint and CA independently.
  $ref=($profile.connections | Where-Object role -eq 'g1_govern').trustRef
@@ -199,13 +236,26 @@ GRANT INSERT,UPDATE(state,attempt_no,holder_id,fencing_token,lease_until,confirm
  & dotnet $app tick 2>$null
  if(!$LASTEXITCODE){throw 'Unapproved file accepted'}
  Write-Host 'Formal invalid digest rejected'
+ if($browserFailed){throw 'Browser incomplete'}
 }finally{
- foreach($proc in @($apiProcess,$workerProcess)){
+ if($servers.source.id -and (docker --context desktop-linux inspect -f '{{index .Config.Labels "hwjy.formal-proof"}}/{{.State.Paused}}' $servers.source.id 2>$null) -ceq "$tag/true"){
+  $null=docker --context desktop-linux unpause $servers.source.id
+ }
+ if($servers.ods.id -and (docker --context desktop-linux inspect -f '{{index .Config.Labels "hwjy.formal-proof"}}/{{.State.Paused}}' $servers.ods.id 2>$null) -ceq "$tag/true"){
+  $null=docker --context desktop-linux unpause $servers.ods.id
+ }
+ if($agentProcess -and !$agentProcess.HasExited){
+  New-Item "$socket.stop" -ItemType File -ErrorAction SilentlyContinue|Out-Null
+  $null=$agentProcess.WaitForExit(12000)
+ }
+ foreach($proc in @($apiProcess,$workerProcess,$agentProcess,$webProcess)){
   if($proc -and !$proc.HasExited){$proc.Kill($true);$proc.WaitForExit()}
  }
  foreach($item in $servers.Values){
   if($item.id -match '^[a-f0-9]{64}$' -and (docker --context desktop-linux inspect -f '{{index .Config.Labels "hwjy.formal-proof"}}' $item.id 2>$null) -eq $tag){
-   $null=docker --context desktop-linux stop $item.id
+   docker --context desktop-linux inspect $item.id --format '{{.Id}} {{json .Mounts}} {{json .HostConfig.Tmpfs}}' >> "$dir/closing.txt"
+   $null=docker --context desktop-linux stop -t 90 $item.id
+   if(docker --context desktop-linux ps -aq --no-trunc --filter "id=$($item.id)"){Write-Warning "Residual $($item.id)"}
   }
  }
  $env:MYSQL_ROOT_PASSWORD=$null

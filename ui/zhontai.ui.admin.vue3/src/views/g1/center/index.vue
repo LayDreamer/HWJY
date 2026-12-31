@@ -27,7 +27,17 @@
       </section>
       <div class="g1-sub">
         {{ center.instance }} · 企业 {{ center.company }} · {{ center.setting?.enabled ? '已启用' : '已暂停' }} · 最新完整发布
-        {{ center.objects?.[0]?.published || '暂无' }} UTC · Worker 租约至 {{ center.pulse || '未启动' }} UTC
+        {{ center.objects?.[0]?.published || '暂无' }} UTC · 中心租约至 {{ center.pulse || '未启动' }} UTC
+      </div>
+      <div class="g1-sub nd-activity">
+        采集器 {{ center.collector === 'Running' ? '执行中' : center.collector === 'Expired' ? '租约已过期' : '无有效租约，在线状态未知' }}
+        <span v-if="center.leaseUntil"> · 租约至 {{ center.leaseUntil }}</span>
+        · 最近任务活动 {{ center.lastActivity || '暂无' }} · 下次计划 {{ center.nextDue || '暂无' }}（UTC）
+      </div>
+      <div class="g1-sub nd-check">
+        独立进程 {{ agentLabels[center.agentState || ''] || '未知' }} · 最近心跳 {{ center.agentHeartbeat || '暂无' }} UTC · 源端预检
+        {{ center.policy?.enabled ? checkLabels[center.preflight || ''] || '未确认' : '授权已停用' }} · 最近检查 {{ center.checkedAt || '暂无' }} UTC
+        · 发布前按任务重新核验
       </div>
       <el-tabs v-model="tab" @tab-change="load(1)">
         <el-tab-pane v-for="label in tabs" :key="label" :label="label" :name="label" />
@@ -88,6 +98,16 @@
           <span class="g1-sub">按当前组完整发布。取消请求在下一次检查时处理，已提交的发布保留。</span>
         </div>
         <el-table :data="center.tasks?.items || []">
+          <el-table-column type="expand">
+            <template #default="{ row }">
+              <p class="contract">
+                {{ center.instance }} · 任务 {{ row.id }} · 第 {{ row.cycle }} 次 · {{ row.state }}
+                <br />最近关联轮次 {{ row.round || '暂无' }} · 最近心跳 {{ row.heartbeat || '暂无' }} ·
+                {{ row.state === 'Queued' ? '计划时间 ' + row.due : '当前无排队计划' }}（UTC）
+                <br />异常 {{ row.error || '无' }}
+              </p>
+            </template>
+          </el-table-column>
           <el-table-column
             v-for="(label, prop) in taskHead"
             :key="prop"
@@ -123,6 +143,10 @@
             ><p class="contract">
               调度键 {{ row.schedule }} · 检查点 {{ row.checkpoint }} · 前序 {{ row.previous }} · 新增 {{ row.added }} · 变更 {{ row.changed }} ·
               观察缺失 {{ row.absent }}<br />{{ row.failure ? '核对结构与范围后重试 ' + row.failure : row.digest }}
+            </p>
+            <p v-for="batch in row.recentBatches" :key="batch.attempt + '-' + batch.sequence" class="contract">
+              最近十批 · 尝试 {{ batch.attempt }} / 批次 {{ batch.sequence }} · {{ batch.rows }} 行 · {{ batch.state }} · {{ batch.at }} UTC ·
+              {{ batch.digest }}
             </p></template
           ></el-table-column
         >
@@ -280,6 +304,15 @@ const hints: Record<string, string> = {
   SailsScanLog: '领取或交易状态不证明到账，金额未确认。',
   t_activity_user: '缺少单头时履约未知。',
 }
+const agentLabels: Record<string, string> = { Online: '在线', Stale: '心跳超时', Stopped: '已停止' }
+const checkLabels: Record<string, string> = {
+  Paused: '已暂停',
+  Missing: '待检查',
+  Version: '授权或配置版本已变化',
+  Failed: '未通过，请查看对象检查结果',
+  Verified: '通过',
+  Expired: '已过期',
+}
 const tabs = ['来源与对象', '任务管理', '运行监控', '业务查询', '质量与对账', '映射历史']
 const nodeColumns = {
   instance: '来源',
@@ -388,7 +421,7 @@ const total = computed(() =>
 const metrics = computed(() => {
   const c = center.value
   return {
-    '已登记 / 可运行': (c?.objects?.length || 0) + ' / ' + (c?.setting?.enabled ? c.objects?.length : 0),
+    '已登记 / 可运行': (c?.objects?.length || 0) + ' / ' + (c?.setting?.enabled && c?.policy?.enabled ? c.objects?.length : 0),
     暂存: c?.objects?.reduce((n, o) => n + (o.staged || 0), 0),
     发布: c?.objects?.reduce((n, o) => n + (o.rows || 0), 0),
     已治理: c?.governed,

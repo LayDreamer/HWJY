@@ -14,11 +14,11 @@ internal sealed class TrialOpenApi : IOperationFilter
     {
         var owner = context.MethodInfo.DeclaringType;
         var prefix = owner == typeof(CodeTraceService) ? "CT" : owner == typeof(UnitReviewService) ? "A04" :
-            owner == typeof(StocktakeService) ? "ST" : null;
+            owner == typeof(IntegrationService) || owner == typeof(ChannelService) || owner == typeof(StocktakeService) ? "ST" : null;
         if (prefix == null) return;
         var action = context.ApiDescription.RelativePath.Split('/').Last().ToLowerInvariant();
         if (action is "execute" or "import" or "propose" or "review" or "queue" or "replay" or "adopt"
-            or "create" or "report" or "precheck")
+            or "save" or "move" or "note" or "create" or "report" or "precheck")
         {
             operation.Parameters ??= [];
             var key = operation.Parameters.OfType<OpenApiParameter>().FirstOrDefault(p => p.Name == "Idempotency-Key");
@@ -41,6 +41,12 @@ internal sealed class TrialOpenApi : IOperationFilter
         Error("400", "P0.Validation / " + (prefix == "ST" ? "ST.Key" : prefix + ".Input"));
         Error("401", "P0.Unauthorized");
         Error("403", "P0.Forbidden / " + prefix + ".Scope");
+        if (owner == typeof(IntegrationService))
+        {
+            Error("403", "P0.Forbidden / ST.Denied");
+            Error("503", "ST.Unavailable");
+            operation.Description = "部门内按组织、主体、身份及操作实时授权。会员或运营查询每页 50 项，页码 1–1000。";
+        }
         if (prefix != "CT") Error("404", prefix + ".Missing");
         Error("409", prefix + ".Stale / " + prefix + ".Conflict" +
             (prefix == "ST" ? " / ST.Busy / ST.Duplicate / ST.Frozen / ST.Repeat / ST.Authority" : prefix == "CT" ? " / CT.Duplicate" : ""));

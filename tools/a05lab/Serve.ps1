@@ -65,7 +65,7 @@ function Start-A05Service([string]$Kind) {
             P0SchemaGuard__Enabled='true'; P0SchemaGuard__ServerUuid=$a05.uuid
             P0SchemaGuard__Database='admincore_host'; P0SchemaGuard__Account='a05_app@%'
             P0SchemaGuard__LogDatabase='admincore_host_log'; P0SchemaGuard__LogAccount='a05_log@%'
-            P0SchemaGuard__ManifestPath="$source/database/i01-a05.json"
+            P0SchemaGuard__ManifestPath=$(if($env:HWJY_CHANNEL_LAB -eq 'synthetic-v1'){"$source/database/i01-channel.json"}else{"$source/database/i01-a05.json"})
             P0SchemaGuard__LogManifestPath="$source/database/mysql/dev-log.json"
             DbConfig__ConnectionString="Server=127.0.0.1;Port=$($a05.dbPort);Database=admincore_host;User ID=a05_app;Password=$($secrets.app);SslMode=Required;MinimumPoolSize=1"
             DbConfig__Dbs__0__ConnectionString="Server=127.0.0.1;Port=$($a05.dbPort);Database=admincore_host_log;User ID=a05_log;Password=$($secrets.log);SslMode=Required;MinimumPoolSize=1"

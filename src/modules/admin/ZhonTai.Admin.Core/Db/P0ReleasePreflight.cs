@@ -27,6 +27,7 @@ public static class P0ReleasePreflight
     {
         "i01-a03.json" => new("A03", "B1B5D6DE50C788D8F647953705E0A4A26353759BB68DAF9C3FE58A14813FF9EC", "ct_main", "ct_app@%", "ct_log", "ct_log@%", "ct_migrate@%"),
         "i01-a04.json" => new("A04", "A1170D54EAAB01BC5EEF518FAE7B59E6F7669769892F205787A541EA14AD6C5F", "hwjy_a04_main", "hwjy_a04_app@%", "hwjy_a04_log", "hwjy_a04_log@%", "hwjy_a04_migrate@%"),
+        "i01-channel.json" when Environment.GetEnvironmentVariable("HWJY_CHANNEL_LAB") == "synthetic-v1" => new("A05", "E15978EEDF10E3F1D565164E64D94D529F4B83EF258A4D81A487A4F0A5EA7D74", "admincore_host", "a05_app@%", "admincore_host_log", "a05_log@%", "a05_migrate@%"),
         "i01-a05.json" => new("A05", "99D1E6472CADD039FA78A8F74DEB5ED8A1DFC14614807E6515EE284637471E2E", "admincore_host", "a05_app@%", "admincore_host_log", "a05_log@%", "a05_migrate@%"),
         "i01-a06.json" => new("A06", "43A0012A92D76AF221D48B2643F83A33DADAD9CE7E3929146DEBB3645E6EDE28", "hwjy_m02_main", "m02_app@%", "hwjy_m02_log", "m02_log@%", "m02_migrate@%"),
         _ => null
@@ -125,6 +126,7 @@ public static class P0ReleasePreflight
         }
         if (applied.Contains("20261229.303")) Tables("mkt_ct_case", "mkt_ct_event", "mkt_ct_receipt");
         if (applied.Contains("20261229.403")) Tables("std_ur_scope", "std_ur_line", "std_ur_command", "std_ur_event");
+        if (applied.Contains("20261231.701")) Tables("mkt_ch_party","mkt_ch_event","mkt_ch_item","mkt_ch_fact");
         if (applied.Contains("20261229.508")) Tables("mkt_st_source", "mkt_st_task", "mkt_st_history", "mkt_st_receipt", "mkt_st_item");
         if (applied.Contains("20261229.602")) Tables("mkt_cd_head", "mkt_cd_revision", "mkt_cd_grant", "mkt_cd_receipt", "mkt_cd_access");
         if (applied.Contains("20261227.201")) Tables("pub_outbox", "pub_inbox");

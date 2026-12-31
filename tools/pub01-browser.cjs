@@ -424,6 +424,16 @@ async function main(){
   check('string ID, org unit, revision',selected.code===product && selected.unitId===uid && selected.revision===4 && selected.enabled)
   const options=await good('options search',a.call('options',{kind:'product',keyword:suffix}))
   check('two different specifications',options.total===2 && new Set(options.items.map(v=>v.spec)).size===2)
+  for(const [action,kind,keyword,ids] of [
+    ['page','product','饮品',[pid,pid2]],
+    ['options','product','× 6',[pid]],
+    ['options','unit','样例箱',[uid]],
+    ['page','product','未匹配的规格',[]]
+  ]){
+    const {j,summary}=await a.call(action,{kind,keyword})
+    check('unicode '+action+' '+kind+' '+keyword,summary.http===200 && j.success===true &&
+      j.data.total===ids.length && j.data.items.length===ids.length && ids.every(id=>j.data.items.some(x=>x.id===id)),summary)
+  }
   const page=await good('pagination',a.call('page',{kind:'product',keyword:suffix,page:2,size:1}))
   check('distinct page',page.total===2 && page.items.length===1 && page.items[0].id===pid)
   await bad('invalid query',a.call('options',{kind:'unit',size:101}),'Pub.Query')

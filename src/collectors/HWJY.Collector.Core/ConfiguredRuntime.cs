@@ -8,7 +8,7 @@ namespace HWJY.Collector.Core;
 public sealed record DatabaseBinding(string Database,string Role,string Host,uint Port,Guid ServerId,
     string User,string AccountHost,string SecretRef,string? TrustRef=null);
 public sealed record SourceBinding(string Alias,string Instance,string Family,string Group,string Database,int Company,
-    int Version,Dictionary<string,long> Objects,Dictionary<string,long[]> Roster,int Page=128,int Timeout=20,int Retries=2);
+    int Version,Dictionary<string,long> Objects,Dictionary<string,long[]> Roster,int Page=128,int Timeout=20,int Retries=2,Guid? ExpectedServer=null);
 public sealed record RuntimeProfile(bool Enabled,string Approval,long Organization,string Main,string Ods,string Log,int ApiPort,
     string TargetPrefix,SourceBinding[] Sources,DatabaseBinding[] Connections,ProcessingBudget? Budget=null);
 
@@ -26,13 +26,32 @@ public sealed class ConfiguredRuntime : ICollectionRuntime,IReadRoster
         if(Environment.GetEnvironmentVariable("HWJY_PROFILE_SHA256")!=Digests.Hash(text)) throw new InvalidDataException("G1.Approval");
         return new(JsonSerializer.Deserialize<RuntimeProfile>(text,Json)!,false);
     }
-    public ConfiguredRuntime(RuntimeProfile profile,bool loopbackOnly)
+    public ConfiguredRuntime(RuntimeProfile profile,bool loopbackOnly) : this(profile,loopbackOnly,false) {}
+
+    // Separate process profile: no application, logging, migration or supervisor bindings.
+    private record AgentProfile(bool Enabled,string Approval,long Organization,string Ods,
+        SourceBinding[] Sources,DatabaseBinding[] Connections);
+    public static ConfiguredRuntime LoadAgent()
+    {
+        var path=Environment.GetEnvironmentVariable("HWJY_AGENT_PROFILE");
+        if(string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path) ||
+           Environment.GetEnvironmentVariable("HWJY_FORMAL_PROFILE")!=null ||
+           Environment.GetEnvironmentVariable("HWJY_G1_LOCAL")!=null) throw new InvalidDataException("G1.Environment");
+        var json=File.ReadAllText(path);
+        if(Digests.Hash(json)!=Environment.GetEnvironmentVariable("HWJY_AGENT_SHA256")) throw new InvalidDataException("G1.Approval");
+        var a=JsonSerializer.Deserialize<AgentProfile>(json,Json)??throw new InvalidDataException("G1.Profile");
+        if(a.Connections.Length!=2*a.Sources.Length || a.Connections.Any(b=>b.User!=b.Role) ||
+           a.Connections.Select(b=>b.SecretRef).Distinct().Count()!=a.Connections.Length)
+            throw new InvalidDataException("G1.Binding");
+        return new(new(a.Enabled,a.Approval,a.Organization,"",a.Ods,"",0,"",a.Sources,a.Connections),false,true);
+    }
+    private ConfiguredRuntime(RuntimeProfile profile,bool loopbackOnly,bool agentOnly)
     {
         cfg=profile;
         rehearsal=loopbackOnly;
         static bool Identifier(string s)=>Regex.IsMatch(s,@"\A[A-Za-z0-9_-]{1,64}\z");
         if(!cfg.Enabled || !Identifier(cfg.Approval) || cfg.Organization<=0 || cfg.Sources.Length==0 ||
-            !Identifier(cfg.TargetPrefix) || cfg.ApiPort is <1024 or >65534 || cfg.Main==cfg.Ods ||
+            (!agentOnly && (!Identifier(cfg.TargetPrefix) || cfg.ApiPort is <1024 or >65534)) || cfg.Main==cfg.Ods ||
             Budget is {Graph:<1 or >8192} or {Export:<1 or >50000} or {Materialized:<1 or >20000} or {SpoolBytes:<1024 or >536870912})
             throw new InvalidDataException("G1.Configuration");
         using var stream=typeof(ConfiguredRuntime).Assembly.GetManifestResourceStream("HWJY.Collector.Core.catalog.json")!;
@@ -62,9 +81,20 @@ public sealed class ConfiguredRuntime : ICollectionRuntime,IReadRoster
                 (rehearsal ? b.Host!="127.0.0.1" : Uri.CheckHostName(b.Host)==UriHostNameType.Unknown ||
                     !Regex.IsMatch(b.TrustRef??"",@"\AHWJY_CA_[A-Z0-9_]+\z"))) throw new InvalidDataException("G1.Binding");
         }
+        // Configured center has identifiers only. Reject legacy mixed profiles even if no task runs.
+        if(!agentOnly && !rehearsal)
+        {
+            var allowed=new HashSet<(string,string)> {
+                (cfg.Main,"g1_query"),(cfg.Main,"g1_govern"),(cfg.Main,"g1_app"),
+                (cfg.Ods,"g1_ods_query"),(cfg.Ods,"g1_work"),(cfg.Ods,"g1_center"),(cfg.Log,"g1_log") };
+            if(cfg.Connections.Any(b=>!allowed.Contains((b.Database,b.Role)) || b.User!=b.Role) ||
+               cfg.Sources.Any(s=>!s.ExpectedServer.HasValue || s.ExpectedServer==Guid.Empty ||
+                   cfg.Connections.Any(b=>b.ServerId==s.ExpectedServer)))
+                throw new InvalidDataException("G1.CenterBinding");
+        }
         foreach(var family in cfg.Sources.GroupBy(s=>(s.Family,s.Company)))
         {
-            if(family.Select(s=>(s.Database,Binding(s.Database,$"g1_{s.Alias}_read").ServerId)).Distinct().Count()!=1)
+            if(family.Select(s=>(s.Database,Server(Source(s.Alias)))).Distinct().Count()!=1)
                 throw new InvalidDataException("G1.Family");
         }
         if(sources.Select(s=>s.Instance).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=sources.Count ||
@@ -73,6 +103,7 @@ public sealed class ConfiguredRuntime : ICollectionRuntime,IReadRoster
             throw new InvalidDataException("G1.Binding");
         foreach(var p in sources)
         {
+            if(!agentOnly && !rehearsal) continue;
             var source=Binding(p.Database,$"g1_{p.Alias}_read");
             if(!rehearsal)
             {
@@ -81,12 +112,35 @@ public sealed class ConfiguredRuntime : ICollectionRuntime,IReadRoster
                     throw new InvalidDataException("G1.Isolation");
             }
         }
-        if(!rehearsal)
+        if(!rehearsal && !agentOnly)
         {
             foreach(var r in new[]{"g1_query","g1_govern","g1_app"}) Binding(cfg.Main,r);
             foreach(var r in new[]{"g1_ods_query","g1_work","g1_center"}) Binding(cfg.Ods,r);
             Binding(cfg.Log,"g1_log");
         }
+    }
+    public void CheckAgent(SourceProfile profile)
+    {
+        // Reject any grant outside this object group and the five entry points.
+        static void Check(MySqlConnection connection,HashSet<string> expected)
+        {
+            using var cmd=new MySqlCommand("SHOW GRANTS FOR CURRENT_USER",connection);
+            using var reader=cmd.ExecuteReader();
+            while(reader.Read())
+            {
+                var line=reader.GetString(0);
+                if(line.Contains("WITH GRANT OPTION",StringComparison.OrdinalIgnoreCase) ||
+                   !line.Contains(" TO ") || !(line.StartsWith("GRANT USAGE ON *.* TO ") ||
+                   expected.Remove(line[..line.IndexOf(" TO ",StringComparison.Ordinal)])))
+                    throw new InvalidDataException("G1.Grants");
+            }
+            if(expected.Count!=0) throw new InvalidDataException("G1.Grants");
+        }
+        using var source=Reader(profile);
+        Check(source,profile.Objects.Select(o=>$"GRANT SELECT ON `{profile.Database}`.`{o.Name}`").ToHashSet());
+        using var agent=Agent(profile);
+        string[] actions=["claim","renew","stage","publish","fail"];
+        Check(agent,actions.Select(action=>$"GRANT EXECUTE ON PROCEDURE `{Settings.Ods}`.`sp_nd_{action}`").ToHashSet());
     }
     private DatabaseBinding Binding(string db,string role)=>cfg.Connections.Single(b=>b.Database==db && b.Role==role);
     private static string Resolve(string key)=>Environment.GetEnvironmentVariable(key) is {Length:>0} value?value:throw new InvalidDataException("G1.Secret");
@@ -144,22 +198,15 @@ public sealed class ConfiguredRuntime : ICollectionRuntime,IReadRoster
     public SourceProfile Legacy(SourceProfile p,string hash)=>throw new InvalidDataException("G1.Contract");
     public RuntimeSettings Settings {get;}
     public ProcessingBudget Budget=>cfg.Budget??new();
+    public bool LoopbackOnly=>cfg.Connections.All(b=>b.Host=="127.0.0.1");
     public string Approval=>cfg.Approval;
     public int ApiPort=>cfg.ApiPort;
     public string TargetPrefix=>cfg.TargetPrefix;
-    public void RestrictAgent(System.Diagnostics.ProcessStartInfo process,SourceProfile p)
-    {
-        Match(p);
-        var keys=new[]{Binding(p.Database,$"g1_{p.Alias}_read").SecretRef,Binding(cfg.Ods,$"g1_{p.Alias}_agent").SecretRef};
-        foreach(var key in process.Environment.Keys.ToArray())
-            if(key.StartsWith("HWJY_SECRET_",StringComparison.OrdinalIgnoreCase) && !keys.Contains(key))
-                process.Environment.Remove(key);
-    }
     public bool Local=>false;
     public bool Extended=>true;
     public void Probe(string phase){}
     private SourceBinding SourceConfig(SourceProfile p)=>cfg.Sources.Single(s=>s.Alias==p.Alias && s.Company==p.Company && s.Database==p.Database && s.Instance==p.Instance);
-    public Guid Server(SourceProfile p)=>Binding(p.Database,$"g1_{p.Alias}_read").ServerId;
+    public Guid Server(SourceProfile p)=>cfg.Main!="" && !rehearsal ? SourceConfig(p).ExpectedServer!.Value : Binding(p.Database,$"g1_{p.Alias}_read").ServerId;
     public string Family(SourceProfile p)=>SourceConfig(p).Family;
     public string Group(SourceProfile p)=>SourceConfig(p).Group switch {
         "master"=>"Company","flow"=>"Sheet","campaign"=>"Sails","pack"=>"ApplyCode","events"=>"SailsScanLog","redeem"=>"t_activity_user",_=>throw new InvalidDataException()};

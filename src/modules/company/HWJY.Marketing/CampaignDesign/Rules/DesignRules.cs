@@ -96,11 +96,11 @@ public static partial class DesignRules
     public sealed record UsageHistory(int Participated, int? Won, int? Claimed, int? Unclaimed);
 
     public static TrialResult Evaluate(DesignConfig? config, int used = 0, bool templateEnabled = true,
-        string? sample = null) =>
-        EvaluateHistory(config, used == 0 ? new(0,0,0,0) : new(used,null,null,null),templateEnabled,sample);
+        string? sample = null, Engagement.OrderTerms? terms=null) =>
+        EvaluateHistory(config, used == 0 ? new(0,0,0,0) : new(used,null,null,null),templateEnabled,sample,terms);
 
     public static TrialResult EvaluateHistory(DesignConfig? config, UsageHistory history,
-        bool templateEnabled = true, string? sample = null)
+        bool templateEnabled = true, string? sample = null, Engagement.OrderTerms? terms=null)
     {
         int used = history.Participated;
         var issues = new List<DesignIssue>();
@@ -110,8 +110,8 @@ public static partial class DesignRules
         if (!templateEnabled) issues.Add(new("template", "TEMPLATE_DISABLED", "模板已停用，当前版本仅供回查"));
         if (sample != null && !Samples.Contains(sample)) issues.Add(new("sample", "UNKNOWN_SAMPLE", "样例不在本地试扫清单中"));
         ValidateComponents(c, issues);
-        ValidateTimeAndLimits(c, history, issues);
-        ValidateGroups(c, issues);
+        ValidateTimeAndLimits(c, history, issues,terms);
+        ValidateGroups(c, issues,terms);
         var budget = Calculate(c, used, issues);
         GroupResult[] groups = sample == null || !Samples.Contains(sample) ? [] : Scan(c, sample, used, issues);
         return new(issues.Count == 0, [.. issues], budget, groups);
@@ -136,7 +136,7 @@ public static partial class DesignRules
             issues.Add(new("material", "MISSING_MATERIAL", "活动海报缺少已登记素材"));
     }
 
-    static void ValidateTimeAndLimits(DesignConfig c, UsageHistory history, List<DesignIssue> issues)
+    static void ValidateTimeAndLimits(DesignConfig c, UsageHistory history, List<DesignIssue> issues,Engagement.OrderTerms? terms)
     {
         DateTimeOffset Time(string field, string value)
         {
@@ -162,7 +162,7 @@ public static partial class DesignRules
             var redeemEnd = Time("redeemEnd", c.RedeemEnd);
             if (redeemStart >= redeemEnd || redeemStart < claimStart || redeemEnd < claimEnd)
                 issues.Add(new("redeemEnd", "INVALID_REDEEM_WINDOW", "请核对锁定的原版核销时段，须覆盖后续领取"));
-            if (c.RedeemStore is not ("store-a" or "store-b"))
+            if (terms==null ? c.RedeemStore is not ("store-a" or "store-b") : c.RedeemStore!=terms.Shop)
                 issues.Add(new("redeemStore", "MISSING_STORE", "请确认原版适用门店"));
         }
         if (c.AllowReuse && !c.Pools.SelectMany(p => p.Prizes).Any(a => a.Kind == "coupon"))

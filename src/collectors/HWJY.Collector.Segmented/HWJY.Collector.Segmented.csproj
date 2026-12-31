@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+ <ItemGroup>
+  <ProjectReference Include="../HWJY.Collector.Nanda/HWJY.Collector.Nanda.csproj"/>
+  <ProjectReference Include="../../../tools/Nanda.Segments/Engine/Nanda.Segments.csproj"/>
+ </ItemGroup>
+</Project>

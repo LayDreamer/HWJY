@@ -1,0 +1,20 @@
+{
+  "profile": "isolated",
+  "schema": "hwjy_mkt02",
+  "migrations": [
+    {
+      "name": "Marketing engagement isolated C1",
+      "direction": "Forward",
+      "provider": "MySql",
+      "version": "MKT02-C1",
+      "path": "up.sql",
+      "rollbackPath": "down.sql",
+      "checksum": "0e483a12972f9233aa10ce24a2d64055d61a7905cffb38f764f60faeb34cb93d",
+      "rollbackChecksum": "d6813f532a9effd292e3715516b651ba9efb4af65de78524b159214e99c2bdc5",
+      "dependsOn": [
+        "A06:mkt_cd_*",
+        "G2:pub_outbox/pub_inbox"
+      ]
+    }
+  ]
+}

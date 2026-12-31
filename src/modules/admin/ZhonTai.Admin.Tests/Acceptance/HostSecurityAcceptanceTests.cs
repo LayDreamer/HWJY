@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Headers;
+using Microsoft.IdentityModel.Tokens;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -26,6 +29,39 @@ namespace ZhonTai.Admin.Tests.Acceptance;
 
 public sealed partial class HostMySqlAcceptanceTests
 {
+    [HostMySqlAcceptanceFact]
+    [Trait("P0Dependency", "MySql")]
+    [Trait("P0Gate", "Required")]
+    public async Task HostRejectsExpiredAndOtherEnvironmentTokensForTheSamePrincipal()
+    {
+        WriteHostConfigs(P0MySqlAcceptanceEnvironment.RequireConnection(MainConnectionVariable),
+            P0MySqlAcceptanceEnvironment.RequireConnection(LogConnectionVariable));
+        using var app = CreateHost();
+        using var client = app.CreateClient();
+        await LoginAsync(client);
+        var handler = new JwtSecurityTokenHandler();
+        var original = handler.ReadJwtToken(client.DefaultRequestHeaders.Authorization.Parameter);
+        var jwt = app.Services.GetRequiredService<JwtConfig>();
+        Assert.True(jwt.SecurityKey == _fixture.SigningKey);
+        using var other = new AcceptanceHostFixture();
+        other.WriteJwt("P0DataPermissionAcceptance");
+        const string path = "/api/admin/auth/get-user-profile";
+        async Task<HttpStatusCode> Request(string key, DateTime expires)
+        {
+            var signed = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256);
+            var claims = original.Claims.Where(c => c.Type is not ("iss" or "aud" or "nbf" or "exp" or "iat"));
+            var token = new JwtSecurityToken(jwt.Issuer, jwt.Audience, claims, DateTime.UtcNow.AddMinutes(-5), expires, signed);
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", handler.WriteToken(token));
+            using var response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+        var validUntil = DateTime.UtcNow.AddMinutes(2);
+        Assert.Equal(HttpStatusCode.OK, await Request(jwt.SecurityKey, validUntil));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Request(other.SigningKey, validUntil));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Request(jwt.SecurityKey, DateTime.UtcNow.AddMinutes(-2)));
+    }
+
     [HostMySqlAcceptanceFact]
     [Trait("P0Dependency", "MySql")]
     [Trait("P0Gate", "Required")]

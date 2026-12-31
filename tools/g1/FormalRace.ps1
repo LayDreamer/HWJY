@@ -3,12 +3,16 @@
 if(!$tag -or !$mdb -or (docker --context desktop-linux inspect -f '{{index .Config.Labels "hwjy.formal-proof"}}' $mdb) -cne $tag){throw 'Proof only'}
 function Set-ProofOutage($role,[bool]$stop){
  if($role -notin 'g1_center','g1_govern'){throw 'Unexpected role'}
+ $binding=$profile.connections | Where-Object role -eq $role
+ $apiProcess.Kill($true)
+ $apiProcess.WaitForExit()
  if($stop){
-  Read-Proof "ALTER USER '$role'@'%' ACCOUNT LOCK"
-  foreach($conn in (Read-Proof "SELECT ID FROM information_schema.processlist WHERE USER='$role'")){
-   if($conn -match '^\d+$'){Read-Proof "KILL CONNECTION $conn"}
-  }
- }else{Read-Proof "ALTER USER '$role'@'%' ACCOUNT UNLOCK"}
+  $script:originalSecret=[Environment]::GetEnvironmentVariable($binding.secretRef)
+  [Environment]::SetEnvironmentVariable($binding.secretRef,[guid]::NewGuid().ToString('N'))
+ }else{[Environment]::SetEnvironmentVariable($binding.secretRef,$originalSecret)}
+ Start-ProofApi
+ $script:operator=Connect-Proof operator
+ $script:reviewer=Connect-Proof reviewer
 }
 function New-ProofEdit([bool]$enabled){
  $board=Invoke-ProofApi board @{source=$alias}
@@ -64,7 +68,7 @@ BEGIN
 END//
 DELIMITER ;
 "@
- Invoke-ProofSql $mdb $sql
+ Invoke-ProofSql $odb $sql
  $workerProcess=Start-Process dotnet -ArgumentList $app,'tick' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$dir/race$pass.out" -RedirectStandardError "$dir/race$pass.err"
  for($i=0;$i -lt 60;$i++){
   if((Read-Proof "SELECT IS_FREE_LOCK('proof-entered')") -eq 0){break}

@@ -69,16 +69,59 @@ internal sealed partial class Queries
         var policy=main.Read("SELECT revision,enabled FROM int_nd_policy WHERE alias_name=@p0",
             r=>new PolicyInfo(r.GetInt32(0),r.GetBoolean(1),duty,data.Runtime.Budget.Export,
                 p.Objects.Where(SourcePolicy.Listed).Select(o=>o.Name).ToList(),audit,plans),p.Alias).Single();
+        // Supervisor liveness is not proof of an agent. Only report an active, unexpired ODS lease.
+        var lease=ods.Read("""
+            SELECT MAX(c.lease_until),MAX(c.lease_until>UTC_TIMESTAMP(6))
+            FROM int_checkpoint c JOIN int_source_object s ON s.id=c.source_object_id AND s.scope_key=c.scope_key
+            WHERE s.source_instance_id=@p0 AND s.scope_key=@p1 AND c.holder_id IS NOT NULL
+            """,r=>(Until:Sql.Utc(r,0),Active:!r.IsDBNull(1)&&r.GetBoolean(1)),p.Instance,p.Company.ToString()).Single();
+        var timing=main.Read("""
+            SELECT MIN(IF(state='Queued',due_at,NULL)),MAX(heartbeat)
+            FROM int_nd_task WHERE org_id=@p0 AND alias_name=@p1
+            """,r=>(Next:Sql.Utc(r,0),Last:Sql.Utc(r,1)),actor.Org,p.Alias).Single();
+        var probe=main.Read("""
+            SELECT MIN(checked_at), COUNT(*),
+               SUM(profile_version<>@p1 OR result NOT LIKE CONCAT('R',@p2,' %')),
+               SUM(result LIKE '% Disabled %'),MIN(checked_at)>=UTC_TIMESTAMP(6)-INTERVAL 60 SECOND
+              FROM int_nd_plan WHERE alias_name=@p0
+            """,r=>(At:Sql.Utc(r,0),Count:r.GetInt32(1),Stale:!r.IsDBNull(2)&&r.GetInt32(2)>0,
+                Failed:!r.IsDBNull(3)&&r.GetInt32(3)>0,Fresh:!r.IsDBNull(4)&&r.GetBoolean(4)),
+                p.Alias,settings.Version,revision).Single();
+        var beat=ProbeContract.ReadBeat(data.Runtime,p);
+        Center Summarize(Center value) => !policy.Enabled ? value : value with
+        {
+            AgentState=beat.State,AgentHeartbeat=beat.At,CheckedAt=probe.At,
+            Preflight=!settings.Enabled?"Paused":probe.Count!=p.Objects.Length?"Missing":probe.Stale?"Version":
+                probe.Failed?"Failed":probe.Fresh?"Verified":"Expired",
+            Collector=lease.Active?"Running":lease.Until!=null?"Expired":"Unknown",
+            LeaseUntil=lease.Until,NextDue=settings.Enabled?timing.Next:null,LastActivity=timing.Last
+        };
+        var runs=policy.Enabled && main.Number("SELECT COUNT(*) FROM std_projection_applied WHERE projector_id=@p0 AND visible=1",p.Alias)>0
+            ? RunPage(ods,p.Alias,filter.Page,filter.Size,(int)main.Number("SELECT minimum_version FROM int_nd_policy WHERE alias_name=@p0",p.Alias))
+            : null;
+        if(runs is {Items.Count:>0})
+        {
+            // IDs originate in the authorized, version-filtered page. Never accept a run id from the client.
+            var runIds=string.Join(',',runs.Items.Select(item=>Guard.Id(item.Id)));
+            var batches=ods.Read($"""
+                SELECT run_id,attempt_no,batch_seq,row_count,content_digest,state,staged_at FROM (
+                  SELECT run_id,attempt_no,batch_seq,row_count,content_digest,state,staged_at,ROW_NUMBER() OVER(PARTITION BY run_id ORDER BY attempt_no DESC,batch_seq DESC) AS rn
+                  FROM ods_batch b WHERE run_id IN ({runIds})
+                ) ranked WHERE rn<=10 ORDER BY run_id,rn
+                """,r=>(Id:r.GetInt64(0).ToString(),Batch:new BatchInfo(r.GetInt32(1),r.GetInt32(2),r.GetInt32(3),
+                    r.GetString(4),r.GetString(5),Sql.Utc(r,6)!))).ToLookup(x=>x.Id,x=>x.Batch);
+            runs=runs with {Items=runs.Items.Select(item=>item with {RecentBatches=batches[item.Id].ToList()}).ToList()};
+        }
         Scope(main,"board",p.Alias);
         if(revision!=policy.Revision) throw new InvalidOperationException("G1.Stale");
-        if(!policy.Enabled || main.Number("SELECT COUNT(*) FROM std_projection_applied WHERE projector_id=@p0 AND visible=1",p.Alias)==0)
+        if(runs==null)
         {
             links.Clear();linkTotal=0;
             info=info.Select(o=>o with{Rows=0,Staged=0,Changed=0,Round=null,Published=null}).ToList();
-            return new(p.Instance,p.Company.ToString(),settings,info,policy.Enabled?new(total,tasks):new(0,[]),new(0,[]),new(0,[]),0,0,0,0,0,pulse,policy);
+            return Summarize(new(p.Instance,p.Company.ToString(),settings,info,policy.Enabled?new(total,tasks):new(0,[]),new(0,[]),new(0,[]),0,0,policy.Enabled?(int)failed:0,0,0,pulse,policy));
         }
-        return new(p.Instance,p.Company.ToString(),settings,info,new(total,tasks),RunPage(ods,p.Alias,filter.Page,filter.Size,(int)main.Number("SELECT minimum_version FROM int_nd_policy WHERE alias_name=@p0",p.Alias)),
-            new(linkTotal,links),counts.Item3,(int)backlog,(int)failed,counts.Item1,counts.Item2,pulse,policy);
+        return Summarize(new(p.Instance,p.Company.ToString(),settings,info,new(total,tasks),runs,
+            new(linkTotal,links),counts.Item3,(int)backlog,(int)failed,counts.Item1,counts.Item2,pulse,policy));
     }
 
     internal EvidencePage Browse(ScopeFilter filter,bool export=false)

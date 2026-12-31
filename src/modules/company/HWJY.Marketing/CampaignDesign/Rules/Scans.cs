@@ -5,18 +5,25 @@ namespace HWJY.Marketing.CampaignDesign.Rules;
 
 public static partial class DesignRules
 {
-    static void ValidateGroups(DesignConfig c, List<DesignIssue> issues)
+    static void ValidateGroups(DesignConfig c, List<DesignIssue> issues,Engagement.OrderTerms? terms)
     {
         if (c.Groups.Length == 0) issues.Add(new("groups", "NO_GROUP", "至少选择一组目标及清册"));
         for (var i = 0; i < c.Groups.Length; i++)
         {
             var g = c.Groups[i];
             void Issue(string field, string code, string reason) => issues.Add(new($"groups[{i}].{field}", code, reason));
+            if(terms!=null)
+            {
+                if(!terms.Matches(g) || g.Stack) Issue("roster","ROSTER_REQUIRED","未匹配有效商品、区域和批次");
+            }
+            else
+            {
             if (g.Product is not ("P17" or "P18")) Issue("product", "PRODUCT_UNKNOWN", "请选择本域已映射商品规格");
             if (g.Batch is not ("OLD-01" or "NEW-01")) Issue("batch", "BATCH_UNKNOWN", "请核对批次及版本");
             if (g.Region is not ("A" or "B")) Issue("region", "REGION_REQUIRED", "请重新确认投放区域");
             if (g.Roster != $"{g.Region}-v1" || g.Region is not ("A" or "B"))
                 Issue("roster", "ROSTER_REQUIRED", "目标清册为空或不属于本区域，请重新选择");
+            }
             if (g.Priority is < 1 or > 9999) Issue("priority", "BAD_PRIORITY", "请填写 1 至 9999 的优先级，数值越小越优先");
             if (!c.Pools.Any(p => p.Key == g.Pool)) Issue("pool", "UNKNOWN_POOL", "目标组未绑定有效奖池");
             if (g.Stack && (g.StackApproval != "STACK-01" || g.Product != "P17" || g.Batch != "OLD-01" || g.Region != "A"))

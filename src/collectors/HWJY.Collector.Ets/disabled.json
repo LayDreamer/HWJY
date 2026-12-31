@@ -1,0 +1,18 @@
+{
+  "Scope": {
+    "Source": "Ets",
+    "Instance": "hwjy_src01_Ets",
+    "Company": 901,
+    "Org": "Ets-ORG",
+    "Book": "Ets-BOOK"
+  },
+  "Synthetic": false,
+  "Formal": false,
+  "Approval": "",
+  "Objects": [],
+  "Page": 2,
+  "TimeoutMs": 1500,
+  "Retries": 1,
+  "FirstPeriod": "2026-01",
+  "LastPeriod": "2026-12"
+}

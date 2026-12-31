@@ -1,0 +1,339 @@
+{
+  "Identity": {
+    "Source": "Oa",
+    "Instance": "hwjy_src01_Oa",
+    "Company": 901,
+    "Org": "Oa-ORG",
+    "Book": "Oa-BOOK"
+  },
+  "Snapshot": "hwjy_src01_snapshot1",
+  "Count": 14,
+  "Rows": [
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Department",
+      "Id": "ROOT",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Parent": "-"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Department",
+      "Id": "A",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Parent": "ROOT"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Department",
+      "Id": "B",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Parent": "ROOT"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Employee",
+      "Id": "P1",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "StaffNo": "SP1",
+        "Subject": "TESTP1",
+        "Manager": "-"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Employee",
+      "Id": "P2",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "StaffNo": "SP2",
+        "Subject": "TESTP2",
+        "Manager": "P1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Employee",
+      "Id": "P2",
+      "Version": 2,
+      "BusinessDate": "2026-03-01",
+      "Changed": "2026-03-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Left",
+      "Original": "P2",
+      "From": "2026-03-01",
+      "Until": null,
+      "Data": {
+        "StaffNo": "SP2",
+        "Subject": "TESTP2",
+        "Manager": "P1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Position",
+      "Id": "J1",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Role": "J1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Position",
+      "Id": "J2",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Role": "J2"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Assignment",
+      "Id": "X",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": "2026-02-01",
+      "Data": {
+        "Person": "P2",
+        "Department": "A",
+        "Position": "J1",
+        "Kind": "Primary"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Assignment",
+      "Id": "Y",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": "2026-03-01",
+      "Data": {
+        "Person": "P2",
+        "Department": "B",
+        "Position": "J2",
+        "Kind": "Primary"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Assignment",
+      "Id": "Z",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": "2026-02-01",
+      "Data": {
+        "Person": "P2",
+        "Department": "A",
+        "Position": "J2",
+        "Kind": "PartTime"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Flow",
+      "Id": "F",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Pending",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Form": "FORM",
+        "Document": "REF"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Flow",
+      "Id": "F",
+      "Version": 2,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Withdrawn",
+      "Original": "F",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Form": "FORM",
+        "Document": "REF"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Oa",
+        "Instance": "hwjy_src01_Oa",
+        "Company": 901,
+        "Org": "Oa-ORG",
+        "Book": "Oa-BOOK"
+      },
+      "Object": "Todo",
+      "Id": "T",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Done",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Flow": "F",
+        "Person": "P2"
+      }
+    }
+  ]
+}

@@ -84,7 +84,13 @@ public class CatalogService(UnitOfWorkManagerCloud manager, IHttpContextAccessor
             q.Where(x => x.Id == key);
         }
         if (!string.IsNullOrWhiteSpace(keyword))
-            q.Where(x => x.Code.Contains(keyword) || x.Name.Contains(keyword) || x.Spec.Contains(keyword));
+        {
+            // Code is ascii_bin. A non-ASCII substring cannot match it and MySQL rejects that LIKE.
+            if (keyword.All(char.IsAscii))
+                q.Where(x => x.Code.Contains(keyword) || x.Name.Contains(keyword) || x.Spec.Contains(keyword));
+            else
+                q.Where(x => x.Name.Contains(keyword) || x.Spec.Contains(keyword));
+        }
 
         // Count and page use the same unit visibility constraint, including Self.
         if (kind == "product")

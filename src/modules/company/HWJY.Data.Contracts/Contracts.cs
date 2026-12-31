@@ -4,7 +4,10 @@ public record Page<T>(int Total, List<T> Items);
 public record RunInfo(string Id, string Round, string Instance, string Scope, string Table, string Schedule, string State,
     int Attempt, string? Started, string? Ended, int Rows, int Staged, int Published, int Added, int Changed, int Absent,
     int Batches, string Governance, string? Failure, string? Sequence, string? Baseline, string? Previous, string? Checkpoint,
-    string? Digest, int ProfileVersion, string Schema, string? PublishedAt, double? Seconds);
+    string? Digest, int ProfileVersion, string Schema, string? PublishedAt, double? Seconds)
+{
+    public List<BatchInfo>? RecentBatches { get; init; }
+}
 public record BatchInfo(int Attempt, int Sequence, int Rows, string Digest, string State, string At);
 public record RunDetails(RunInfo Run, List<BatchInfo> Batches, Dictionary<string, string> Inputs, int IssueCount);
 public record FieldValue(string Name, string? Type, string? Value, string State);

@@ -166,3 +166,30 @@
 /ui/zhontai.ui.admin.vue3/src/views/marketing/stocktake/TaskDetail.vue -text
 /ui/zhontai.ui.admin.vue3/src/views/marketing/stocktake/model.ts -text
 /ui/zhontai.ui.admin.vue3/tests/auth-session.test.mjs -text
+
+# Preserve exact bytes of reviewed migration inputs, sources and test fixtures.
+/database/mysql/mkt02-local/candidate.json -text
+/src/modules/admin/ZhonTai.Admin.Tests/Data01Tests.cs -text
+/src/modules/company/HWJY.Data.Contracts/Data01.cs -text
+/src/modules/company/HWJY.Marketing.Tests/ChannelTests.cs -text
+/src/modules/company/HWJY.Marketing.Tests/EngagementTests.cs -text
+/src/modules/company/HWJY.Marketing/Engagement/Campaigns.cs -text
+/src/modules/company/HWJY.Marketing/Engagement/Contracts.cs -text
+/src/modules/company/HWJY.Marketing/Engagement/Members.cs -text
+/src/modules/company/HWJY.Marketing/Engagement/Rewards.cs -text
+/tools/a05lab/Database.ps1 -text
+/tools/data01/.gitignore -text
+/tools/data01/Data01.csproj -text
+/tools/data01/Program.cs -text
+/tools/data01/fixture.sql -text
+/tools/data01/tables.json -text
+/tools/mkt02/Fixtures.cs -text
+/tools/mkt02/Mkt02.csproj -text
+/tools/mkt02/Program.cs -text
+/tools/mkt02/Reliability.cs -text
+/tools/mkt02/api.cjs -text
+/tools/mkt02/browser.cjs -text
+/ui/zhontai.ui.admin.vue3/mkt02.config.mjs -text
+/ui/zhontai.ui.admin.vue3/mkt02.html -text
+/ui/zhontai.ui.admin.vue3/tests/data01.test.mjs -text
+/ui/zhontai.ui.admin.vue3/tests/mkt02.test.mjs -text

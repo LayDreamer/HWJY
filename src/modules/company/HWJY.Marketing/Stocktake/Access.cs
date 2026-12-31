@@ -21,10 +21,32 @@ internal sealed record Access(long User, long Org, long Subject, long Owner, str
     private const long OrgA = 850802000000000001L, OwnerA = 850803000000000001L;
     private static readonly string[] Duties = ["owner","delegate","expired","finance","region","warehouse","sales","other"];
 
-    public static Access Resolve(Session db, long id, long org, string operation)
+    public static Access Resolve(Session db, long id, long org, string operation, bool channel = false)
     {
         long index = id - OwnerA;
-        if (index is < 0 or > 7 || org != (index == 7 ? OrgA + 1 : OrgA)) throw Denied();
+        long owner, subject, role;
+        string duty;
+        if (IntegrationService.Enabled)
+        {
+            var mandate = db.Read("""
+                SELECT m.owner_id,m.subject_id,m.role_id,m.duty FROM mkt_link_mandate m
+                JOIN mkt_link_mandate o ON o.org=m.org AND o.subject_id=m.subject_id
+                 AND o.user_id=m.owner_id AND o.owner_id=o.user_id AND o.duty='owner'
+                JOIN base_user b ON b.Id=o.user_id AND b.OrgId=o.org AND b.Enabled=1 AND b.IsDeleted=0 AND COALESCE(b.Status,0)=0
+                JOIN base_user_role br ON br.UserId=b.Id AND br.RoleId=o.role_id
+                WHERE m.user_id=@p0 AND m.org=@p1 AND m.enabled=1 AND o.enabled=1
+                  AND UTC_TIMESTAMP(6)>=GREATEST(m.starts,o.starts) AND UTC_TIMESTAMP(6)<LEAST(m.expires,o.expires)
+                FOR SHARE
+                """, r => (r.GetInt64(0),r.GetInt64(1),r.GetInt64(2),r.GetString(3)),id,org);
+            if (mandate.Count!=1) throw Denied();
+            (owner,subject,role,duty)=mandate.Single();
+            if (duty is not ("owner" or "delegate" or "finance" or "region" or "sales" or "warehouse")) throw Denied();
+        }
+        else
+        {
+            if (index is < 0 or > 7 || org != (index == 7 ? OrgA + 1 : OrgA)) throw Denied();
+            (owner,subject,role,duty)=(org==OrgA?OwnerA:OwnerA+7,org==OrgA?51001:51002,850804000000000001L+index,Duties[index]);
+        }
         var grants = db.Read("""
             SELECT SUBSTRING_INDEX(p.Code,':',-1)
             FROM base_user u
@@ -41,22 +63,23 @@ internal sealed record Access(long User, long Org, long Subject, long Owner, str
             JOIN base_permission_api pa ON pa.PermissionId=p.Id
             JOIN base_api a ON a.Id=pa.ApiId AND a.Enabled=1 AND a.IsDeleted=0
             WHERE u.Id=@p0 AND COALESCE(u.TenantId,0)=0 AND u.OrgId=@p1 AND u.Enabled=1 AND u.IsDeleted=0 AND COALESCE(u.Status,0)=0
-              AND menu.Id=850800000000000001 AND r.Id=@p2
-              AND p.Code LIKE 'api:admin:stocktake:%'
-              AND a.Path=CONCAT('/api/admin/stocktake/',SUBSTRING_INDEX(p.Code,':',-1))
-              AND a.HttpMethods=IF(p.Code='api:admin:stocktake:scope','GET','POST')
+              AND menu.Id=@p3 AND r.Id=@p2
+              AND p.Code LIKE CONCAT('api:admin:',@p4,':%')
+              AND a.Path=CONCAT('/api/admin/',@p4,'/',SUBSTRING_INDEX(p.Code,':',-1))
+              AND a.HttpMethods=IF(SUBSTRING_INDEX(p.Code,':',-1)='scope','GET','POST')
               AND a.EnabledParams=0 AND a.EnabledResult=0 AND a.EnabledLog=1 FOR SHARE
-            """, r => r.GetString(0), id, org, 850804000000000001L + index).ToArray();
+            """, r => r.GetString(0), id, org, role,
+            channel ? 850810000000000001L : 850800000000000001L, channel ? "channel" : "stocktake").ToArray();
         if (!grants.Contains(operation) || !grants.Contains("scope")) throw Denied();
-        string duty = Duties[index];
+
         // Synthetic delegated mandates, always checked on the server including retries.
-        if (duty is "expired" or "delegate" or "sales")
+        if (!IntegrationService.Enabled && duty is ("expired" or "delegate" or "sales"))
         {
             DateTimeOffset until = duty == "expired" ? DateTimeOffset.UnixEpoch : DateTimeOffset.Parse("2028-01-01T00:00:00Z");
             if (DateTimeOffset.UtcNow < DateTimeOffset.Parse("2026-01-01T00:00:00Z") || DateTimeOffset.UtcNow >= until)
                 throw new StockFault("Expired", "scope", "委托已失效，须重新授权");
         }
-        return new(id, org, org == OrgA ? 51001 : 51002, org == OrgA ? OwnerA : OwnerA + 7, duty, grants);
+        return new(id, org, subject, owner, duty, grants);
     }
 
     public bool CanSee(string category) => category is ("finished" or "semi" or "material" or "wip" or "channel1" or "channel2" or "channel3") && Duty switch

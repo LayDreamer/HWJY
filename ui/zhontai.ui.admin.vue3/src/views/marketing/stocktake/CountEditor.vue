@@ -5,6 +5,16 @@
       <el-checkbox v-if="previous.length" v-model="relabel" @change="reason = relabel ? '补码' : ''">仅补码，保持总量</el-checkbox>
     </div>
     <p>逐码使用样本别名，箱、盒、瓶按实物核对。报零请明确填写 0，空白视为未填。首盘、差异、补报请附凭据，有差异或补正时请选择原因。</p>
+    <el-collapse>
+      <el-collapse-item title="批量导入 · CSV 完整清册">
+        <p>每个任务一批，最多 200 行。校验通过后替换当前草稿，提交后由服务端统一核验实物和换算。</p>
+        <el-button @click="download">下载模板</el-button>
+        <input type="file" aria-label="选择盘点文件" accept=".csv" @change="loadFile" />
+        <el-input v-model="csv" type="textarea" :rows="4" aria-label="清册内容" />
+        <el-button @click="preview">校验并载入</el-button>
+        <span role="status">{{ notice }}</span>
+      </el-collapse-item>
+    </el-collapse>
     <div class="sheet">
       <div class="line columns"><span>行</span><span>方式</span><span>样本码别名</span><span>数量</span><span>单位</span></div>
       <div v-for="(line, index) in lines" :key="index" class="line">
@@ -14,7 +24,7 @@
         </el-select>
         <el-input
           v-if="line.mode === 'code'"
-          v-model.trim="line.code"
+          v-model="line.code"
           :aria-label="'第' + (index + 1) + '行样本码别名'"
           :placeholder="example(line.unit)"
           maxlength="12"
@@ -58,7 +68,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { CountLine, ReportInput } from '/@/api/stocktake/data-contracts'
-import { type DraftLine, blankLine, modes, reasons, validateEvidence, validateLines } from './model'
+import { parseBatch, type DraftLine, blankLine, modes, reasons, validateEvidence, validateLines } from './model'
 
 const props = defineProps<{ previous: CountLine[]; busy: boolean }>()
 const emit = defineEmits<{ report: [body: ReportInput] }>()
@@ -69,6 +79,34 @@ const reason = ref('')
 const relabel = ref(false)
 const error = ref('')
 
+const csv = ref('')
+const notice = ref('')
+function download() {
+  const a = document.createElement('a')
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF方式,样本码,数量,单位\ncode,BOX-01,1,箱\nuncoded,,4,瓶')
+  a.download = '盘点清册.csv'
+  a.click()
+}
+async function loadFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || file.size > 32768) {
+    notice.value = '仅支持 32 KB 以内的 UTF-8 清册'
+    return
+  }
+  csv.value = await file.text()
+  preview()
+}
+function preview() {
+  try {
+    const parsed = parseBatch(csv.value)
+    lines.value = parsed
+    notice.value = '已载入 ' + parsed.length + ' 行，待提交'
+  } catch (e) {
+    notice.value = (e as Error).message
+  }
+}
 function example(unit?: string | null) {
   return unit === '箱' ? 'BOX-01' : unit === '盒' ? 'PACK-01' : 'BOT-01'
 }

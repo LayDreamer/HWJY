@@ -40,13 +40,14 @@ try
         Check(Scalar("select concat(@@server_uuid,'/',database(),'/',current_user())") == $"{uuid}/{dbName}/a05_migrate@%");
         Check(Scalar("select get_lock('a05_lab',10)") == "1");
         phase = role + "-preflight";
-        string release = dbName == main ? Path.GetFullPath("database/i01-a05.json") : Path.Combine(root, "dev-log.json");
+        bool channel = Environment.GetEnvironmentVariable("HWJY_CHANNEL_LAB") == "synthetic-v1";
+        string release = dbName == main ? Path.GetFullPath(channel ? "database/i01-channel.json" : "database/i01-a05.json") : Path.Combine(root, "dev-log.json");
         string Preflight() => P0ReleasePreflight.Check(db, release, uuid, dbName, "a05_migrate@%");
         var beforeRelease = Preflight();
         Check(beforeRelease == "Complete" || init && beforeRelease == "Empty");
         Console.WriteLine($"{role} preflight={beforeRelease} release={Path.GetFileName(release)}");
         phase = role + "-baseline";
-        var path = Path.Combine(root, dbName == main ? "dev-main.json" : "dev-log.json");
+        var path = Path.Combine(root, dbName == main ? (channel ? "g2-main.json" : "dev-main.json") : "dev-log.json");
         var baseline = new P0MigrationExecutor(connection,root);
         if (init) {
             var result = baseline.Apply(path, actor);
@@ -113,6 +114,24 @@ try
             }
             phase="accounts";
             if (init) SeedAccounts(db,creds);
+            if (channel)
+            {
+                phase = "channel";
+                var trial = new P0MigrationExecutor(connection, Path.GetFullPath("database"));
+                const string revision = "20261231.701";
+                if (init && trial.Plan(release).PendingVersions.Contains(revision))
+                {
+                    trial.Apply(release,actor);
+                    trial.Verify(release);
+                    trial.Rollback(release,revision,actor);
+                    Check(Number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=database() AND LEFT(table_name,7)='mkt_ch_'")==0);
+                    trial.Recover(release,revision,actor);
+                    Check(trial.Apply(release,actor).AlreadyApplied);
+                    Console.WriteLine("channel applied, empty rollback, recovered, repeated=0");
+                }
+                trial.Verify(release);
+                Check(Number("SELECT COUNT(*) FROM base_api WHERE Path LIKE '/api/admin/channel/%' AND EnabledParams=0 AND EnabledResult=0 AND EnabledLog=1")==7);
+            }
             Check(Number("SELECT COUNT(*) FROM base_user WHERE Id BETWEEN 850803000000000001 AND 850803000000000008 AND PasswordEncryptType=1")==8);
             Console.WriteLine($"A05 tables=5 menus=8 routes=7 log flags 1/0/0 users=8 counts(task/source/history/item/receipt)={string.Join('/',Counts())}");
         }
@@ -136,9 +155,16 @@ try
         {
             string[] appendOnly = dbName == main ? ["mkt_st_history", "mkt_st_receipt", "mkt_st_item"] :
                 ["base_login_log", "base_operation_log"];
+            if (channel && dbName==main)
+            {
+                appendOnly=[..appendOnly,"mkt_ch_event","mkt_ch_fact","pub_inbox"];
+                Check(Number("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=database() AND LEFT(table_name,7)='mkt_ch_'")==4);
+                using var grants=new MySqlCommand("SELECT COUNT(*) FROM information_schema.table_privileges WHERE table_schema=database() AND privilege_type='INSERT' AND table_name IN ('mkt_ch_party','mkt_ch_event','mkt_ch_item','mkt_ch_fact','pub_inbox','pub_outbox')",run);
+                Check(Convert.ToInt32(grants.ExecuteScalar())==6);
+            }
             foreach (var table in appendOnly)
             {
-                var column = table.StartsWith("mkt_st_", StringComparison.Ordinal) ? "TaskId" : "Id";
+                var column = table.StartsWith("mkt_ch_", StringComparison.Ordinal) ? "TaskId" : table.StartsWith("mkt_st_", StringComparison.Ordinal) ? "TaskId" : "Id";
                 foreach (var sql in new[] { $"UPDATE {table} SET {column}={column} WHERE FALSE", $"DELETE FROM {table} WHERE FALSE" })
                 {
                     try { new MySqlCommand(sql, run).ExecuteNonQuery(); }

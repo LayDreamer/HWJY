@@ -18,15 +18,45 @@ public sealed class Projector(LocalData data,long? workerEpoch=null)
     }
     internal Work? Claim()
     {
+        var allowed=data.Settings.Sources.Select(p=>p.Alias).Where(a=>a!="D01").Distinct().ToArray();
+        if(allowed.Length==0) return null;
+        return ClaimWhere("BINARY projector_id IN ("+string.Join(",",allowed.Select((_,i)=>"@p"+(i+1)))+")",allowed);
+    }
+
+    internal Work? ClaimGovernance(string tenant,string org,string instance,string[] sources)
+    {
+        if (sources.Length==0 || new[]{tenant,org,instance}.Any(string.IsNullOrWhiteSpace)) return null;
+        return ClaimWhere("""
+            BINARY projector_id='D01' AND EXISTS (
+              SELECT 1 FROM lab_publication p WHERE p.id=int_projection_work.scope_version_id
+              AND BINARY p.tenant=@p1 AND BINARY p.org=@p2 AND BINARY p.instance=@p3
+              AND p.state='Published' AND p.published_at<=UTC_TIMESTAMP(6)
+              AND p.tenant=inputs->>'$.tenant' AND p.org=inputs->>'$.org'
+              AND p.source_version=inputs->>'$.version' AND p.digest=inputs->>'$.digest'
+              AND BINARY p.source IN (
+            """+string.Join(",",sources.Select((_,i)=>"@p"+(i+4)))+"))",[tenant,org,instance,..sources]);
+    }
+
+    internal Work? ClaimPublication(Data01.CaptureScope c)=>ClaimWhere("""
+        BINARY projector_id='D01' AND inputs->>'$.tenant'=@p1 AND inputs->>'$.org'=@p2
+        AND EXISTS(SELECT 1 FROM int_run r JOIN int_source_object o ON o.id=r.source_object_id
+         WHERE r.id=int_projection_work.scope_version_id AND r.round_id=r.id AND r.state='Published'
+         AND o.enabled=1 AND o.source_instance_id=@p3 AND o.projector_id=@p4 AND r.scope_key=@p5
+         AND inputs->>'$.version'=CONCAT('G1-',r.id))
+        """,[c.Tenant,c.Org,c.Instance,c.Alias,c.Company.ToString()]);
+
+    private Work? ClaimWhere(string predicate,string[] parameters)
+    {
         if(workerEpoch!=null) {using var main=data.Main(); AssertOwner(main);}
         using var ods = data.Ods(true);
         var holder = Guid.NewGuid().ToString("N");
-        if (ods.Write("""
+        if (ods.Write($"""
             UPDATE int_projection_work SET state='Running',attempt_no=attempt_no+1,fencing_token=fencing_token+1,
               holder_id=@p0,lease_until=UTC_TIMESTAMP(6)+INTERVAL 60 SECOND
             WHERE (state='Pending' OR (state='Running' AND lease_until<=UTC_TIMESTAMP(6))) AND projector_version=1 AND subject_key='FULL'
+              AND ({predicate})
             ORDER BY id LIMIT 1
-            """, holder) == 0) return null;
+            """, [holder, ..parameters]) == 0) return null;
         return ods.Read("""
             SELECT id,projector_id,scope_version_id,projector_version,mapping_version,subject_key,inputs,fencing_token
             FROM int_projection_work WHERE holder_id=@p0 AND state='Running'
@@ -103,7 +133,7 @@ public sealed class Projector(LocalData data,long? workerEpoch=null)
     private static Outcome? Previous(Sql db, Work work) => db.Read("SELECT result_ref,visible FROM std_projection_applied WHERE " + Key,
         r => new Outcome(r.GetString(0), r.GetBoolean(1), true), work.Alias, work.Round, work.Version, work.Mapping, work.Subject).SingleOrDefault();
 
-    private void VerifyWork(Work work)
+    internal void VerifyWork(Work work)
     {
         using var ods = data.Ods(true);
         if (ods.Number("SELECT COUNT(*) FROM int_projection_work WHERE " + Key + """

@@ -35,29 +35,23 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
     public async Task Preflight()
     {
         using var main=new Sql(env.Open(env.Settings.Main,"g1_govern"));
-        int failed=0;
         foreach(var source in env.Settings.Sources.Where(p=>p.Objects.All(o=>o.Columns!=null)))
         {
-            var (p,_,roster)=Load(source.Alias);
-            await using var snap=(NandaSnapshot)await NandaSnapshot.Open(env.Reader(p),p,default,roster);
-            foreach(var obj in p.Objects)
+            var (p,revision,roster)=Load(source.Alias);
+            try
             {
-                string result;
-                try
-                {
-                    var check=await snap.Inspect(obj,default);
-                    if(check.Count>obj.Limits.Rows) throw new InvalidDataException("G1.Budget");
-                    result=snap.Plans[obj.Name];
-                }
-                catch(InvalidDataException ex) {result="Disabled "+ex.Message;failed++;}
-                main.Write("""
-                    INSERT INTO int_nd_plan VALUES(@p0,@p1,@p2,@p3,UTC_TIMESTAMP(6))
-                    ON DUPLICATE KEY UPDATE profile_version=@p2,result=@p3,checked_at=UTC_TIMESTAMP(6)
-                    """,p.Alias,obj.Id,p.ProfileVersion,result);
-                Console.WriteLine($"Plan {p.Alias}/{obj.Name} {result}");
+                var rows=await SourceCheck.Inspect(env,p,roster,revision,"preflight",default);
+                if(Load(p.Alias).Profile.Fingerprint!=p.Fingerprint) throw new InvalidDataException("G1.StaleProof");
+                SourceCheck.Record(main,env.Settings.Org,p,revision,rows);
+                foreach(var (obj,row) in p.Objects.Zip(rows))
+                    Console.WriteLine($"Plan {p.Alias}/{obj.Name} {row.Plan}");
+            }
+            catch(Exception e)
+            {
+                SourceCheck.Record(main,env.Settings.Org,p,revision,null,e is InvalidDataException && e.Message.StartsWith("G1.")?e.Message:"Unavailable");
+                throw;
             }
         }
-        if(failed>0) throw new InvalidDataException("G1.DisabledObjects");
     }
 
     public void Run(bool once)
@@ -132,7 +126,7 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
                     Ownership();
                     Authorize();
                     return control.Write("UPDATE int_nd_task SET heartbeat=UTC_TIMESTAMP(6) WHERE id=@p0 AND fence=@p1 AND state='Running'",job.Id,job.Fence)==1;
-                },job.Range==null?null:JsonSerializer.Deserialize<Selection>(job.Range),CancellationToken.None,job.Fence,epoch,job.Policy).GetAwaiter().GetResult();
+                },job.Range==null?null:JsonSerializer.Deserialize<Selection>(job.Range),stopping.Token,job.Fence,epoch,job.Policy).GetAwaiter().GetResult();
                 Ownership();
                 Authorize();
                 new Projector(data,epoch).Drain();
@@ -149,7 +143,9 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
             catch(Exception ex)
             {
                 Ownership();
-                var code=ex is MySqlException sql ? $"MySql.{sql.Number}" : ex is UnauthorizedAccessException ? "G1.Scope" :
+                var code=ex.GetBaseException() is System.Net.Sockets.SocketException ? "G1.AgentDisconnected" :
+                    ex is OperationCanceledException ? "G1.Interrupted" :
+                    ex is MySqlException sql ? $"MySql.{sql.Number}" : ex is UnauthorizedAccessException ? "G1.Scope" :
                     ex.Message.StartsWith("G1.") && ex.Message.Length<50 ? ex.Message : "G1.Worker";
                 control.Write("""
                     UPDATE int_nd_task SET state=IF(state='Cancelling','Cancelled','Failed'),last_error=@p2,heartbeat=UTC_TIMESTAMP(6)
@@ -187,14 +183,15 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
         SourcePolicy.Fence(center,p,env.Settings.Org,revision);
         if(center.Number("SELECT MIN(profile_ver) FROM int_source_object WHERE source_instance_id=@p0",p.Instance)<p.ProfileVersion)
         {
-            await using var snap=(NandaSnapshot)await NandaSnapshot.Open(env.Reader(p),p,default,roster);
+            var rows=await SourceCheck.Inspect(env,p,roster,revision,"upgrade/"+key,stop);
+            if(Load(alias).Profile.Fingerprint!=p.Fingerprint) throw new InvalidDataException("G1.StaleProof");
             var configs=new Dictionary<long,string>();
             foreach(var obj in p.Objects)
             {
-                var schema=await snap.Inspect(obj,default);
+                var schema=rows.Single(r=>r.Id==obj.Id);
                 if(center.Number("SELECT COUNT(*) FROM int_source_object WHERE id=@p0 AND schema_digest=@p1 AND source_instance_id=@p2",obj.Id,schema.Schema,p.Instance)!=1)
                     throw new InvalidDataException("G1.Schema");
-                configs[obj.Id]=snap.Configuration(obj);
+                configs[obj.Id]=NandaSnapshot.Configuration(p,obj);
             }
             using var policy=new Sql(env.Open(env.Settings.Main,"g1_query"));
             var minimum=policy.Number("SELECT minimum_version FROM int_nd_policy WHERE alias_name=@p0 AND enabled=1 AND revision=@p1",alias,revision);
@@ -212,7 +209,8 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
             catch {center.Write("ROLLBACK");throw;}
         }
         using var authorization=new Sql(env.Open(env.Settings.Main,"g1_query"));
-        bool Authorized()=>SourcePolicy.Revision(authorization,p,env.Settings.Org)==revision;
+        bool Authorized()=>SourcePolicy.Revision(authorization,p,env.Settings.Org)==revision &&
+            authorization.Number("SELECT COUNT(*) FROM int_nd_setting WHERE alias_name=@p0 AND enabled=1 AND version_no=@p1",alias,p.ProfileVersion)==1;
         if(!Authorized()) throw new UnauthorizedAccessException();
         Window? range=null;
         if(selection!=null)
@@ -247,13 +245,28 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
         center.Write("INSERT INTO int_nd_guard VALUES(@p0,CONNECTION_ID()) ON DUPLICATE KEY UPDATE connection_id=CONNECTION_ID()",round);
         start.ArgumentList.Add("authorized");
         if(pulse!=null && !pulse()) throw new OperationCanceledException();
-        if(env is ConfiguredRuntime configured) configured.RestrictAgent(start,p);
-        using var child=Process.Start(start)!;
-        var exit=child.WaitForExitAsync();
+        var socketPath=env.Local?null:SourceCheck.PathFor(env);
+        var channel=env.Local?null:ProbeContract.Channel();
+        var request=ProbeContract.Issue(p,key,revision,roster,Digests.Hash(JsonSerializer.Serialize(range)));
+        // Independent, local-only rehearsal. Never fall back to spawning a collector on connection loss.
+        using var socket=socketPath==null?null:new System.Net.Sockets.Socket(
+            System.Net.Sockets.AddressFamily.Unix,System.Net.Sockets.SocketType.Stream,System.Net.Sockets.ProtocolType.Unspecified);
+        if(socket!=null)
+        {
+            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(stop);
+            deadline.CancelAfter(TimeSpan.FromSeconds(5));
+            await socket.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint(socketPath!),deadline.Token);
+        }
+        using var child=socket==null?Process.Start(start)!:null;
+        using var stream=socket==null?null:new System.Net.Sockets.NetworkStream(socket);
+        using var input=child?.StandardInput??new StreamWriter(stream!){AutoFlush=true};
+        using var output=child?.StandardOutput??new StreamReader(stream!);
+        var exit=child?.WaitForExitAsync()??Task.CompletedTask;
         try
         {
-            await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new CaptureInput(roster,range,revision)));
-            var line=child.StandardOutput.ReadLineAsync();
+            if(socket!=null) await input.WriteLineAsync(JsonSerializer.Serialize(start.ArgumentList.Skip(1)));
+            await input.WriteLineAsync(JsonSerializer.Serialize(new CaptureInput(roster,range,revision,channel?.Request(request))));
+            var line=output.ReadLineAsync();
             var heartbeat=Task.Delay(250);
             while(true)
             {
@@ -265,15 +278,24 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
                 }
                 var message=await line;
                 if(message==null) break;
-                line=child.StandardOutput.ReadLineAsync();
+                line=output.ReadLineAsync();
+                SourceCheck.CheckFailure(message);
                 if(!message.StartsWith("Permit ",StringComparison.Ordinal))
                 {
-                    Console.WriteLine(message);
+                    if(socket==null) Console.WriteLine(message);
                     continue;
                 }
                 // The agent cannot grant itself permission. Bind a fresh grant
                 // to this exact claim, attempt, supervisor and frozen contract.
-                var ticket=message[7..];
+                var parts=message[7..].Split(' ',2);
+                var ticket=parts[0];
+                if(channel!=null)
+                {
+                    if(parts.Length!=2 || Load(alias).Profile.Fingerprint!=p.Fingerprint) throw new InvalidDataException("G1.StaleProof");
+                    var checks=channel.Accept(request,ticket,parts[1],p,ProbeContract.Now);
+                    using var audit=new Sql(env.Open(env.Settings.Main,"g1_govern"));
+                    SourceCheck.Record(audit,env.Settings.Org,p,revision,checks);
+                }
                 if(!Authorized() || stop.IsCancellationRequested || pulse?.Invoke()==false) break;
                 if(center.Write("""
                     INSERT INTO int_nd_permit(round_id,attempt_no,connection_id,org_id,instance_name,company_id,
@@ -283,16 +305,21 @@ internal sealed class SandboxWorker(ICollectionRuntime env)
                       AND CONCAT(id,'/',attempt_no,'/',fencing_token)=@p9 AND profile->>'$.ref'=@p4
                     """,env.Settings.Org,p.Instance,p.Company,revision,p.Fingerprint,taskFence,epoch,round,key,ticket)!=1)
                     throw new InvalidOperationException("G1.Permit");
-                await child.StandardInput.WriteLineAsync(ticket);
+                await input.WriteLineAsync(ticket);
             }
             if(line.IsCompletedSuccessfully && line.Result==null) await exit;
+            else if(socket!=null)
+            {
+                roundLock.Dispose();
+                await input.WriteLineAsync("cancel");
+            }
         }
         finally
         {
-            if(!child.HasExited)
+            if(child is {HasExited:false})
             {
                 roundLock.Dispose();
-                try { await child.StandardInput.WriteLineAsync("cancel"); } catch(IOException) {}
+                try { await input.WriteLineAsync("cancel"); } catch(IOException) {}
                 if(await Task.WhenAny(exit,Task.Delay(8000))!=exit && !child.HasExited) child.Kill(true);
             }
             await exit;

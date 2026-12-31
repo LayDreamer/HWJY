@@ -28,7 +28,7 @@ using ZhonTai.Admin.Domain.RolePermission;
 using ZhonTai.Admin.Domain.User;
 using ZhonTai.Admin.Domain.UserOrg;
 using ZhonTai.Admin.Domain.UserRole;
-using ZhonTai.Common.Helpers;
+using Microsoft.AspNetCore.Identity;
 using Xunit;
 
 namespace ZhonTai.Admin.Tests.Acceptance;
@@ -38,8 +38,11 @@ namespace ZhonTai.Admin.Tests.Acceptance;
 /// 不复用或恢复 Material 的正式业务入口。
 /// </summary>
 [Collection("P0T4MySql")]
-public sealed class P0DataPermissionAcceptanceTests
+public sealed class P0DataPermissionAcceptanceTests : IClassFixture<AcceptanceHostFixture>
 {
+    private readonly AcceptanceHostFixture _fixture;
+    public P0DataPermissionAcceptanceTests(AcceptanceHostFixture fixture) => _fixture = fixture;
+
     private const string EnvName = "P0DataPermissionAcceptance";
     private const string MainConnectionVariable = "ADMINCORE_HOST_MYSQL";
     private const string LogConnectionVariable = "ADMINCORE_HOST_MYSQL_LOG";
@@ -370,7 +373,7 @@ public sealed class P0DataPermissionAcceptanceTests
     private static P0FixtureRecord ReadRecord(IFreeSql db, long id) => db.Ado.QuerySingle<P0FixtureRecord>(
         "select Id, OwnerId, OwnerOrgId, RecordCode, RecordName, IsDeleted from acc_p0_data_permission_fixture where Id = @id", new { id });
 
-    private static WebApplicationFactory<Program> CreateHost(P0TestLoggerProvider logger = null) => new P0DataPermissionAcceptanceFactory(logger);
+    private WebApplicationFactory<Program> CreateHost(P0TestLoggerProvider logger = null) => new P0DataPermissionAcceptanceFactory(_fixture.ConfigPath, logger);
 
     private sealed class P0DataPermissionAcceptanceFactory : WebApplicationFactory<Program>
     {
@@ -378,13 +381,15 @@ public sealed class P0DataPermissionAcceptanceTests
         private string _originalSwitch;
         private string _originalConfigCenterPath;
 
-        public P0DataPermissionAcceptanceFactory(P0TestLoggerProvider logger = null) => _logger = logger;
+        private readonly string _configPath;
+        public P0DataPermissionAcceptanceFactory(string configPath, P0TestLoggerProvider logger = null)
+            => (_configPath, _logger) = (configPath, logger);
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             _originalSwitch = Environment.GetEnvironmentVariable(FixtureSwitch);
             _originalConfigCenterPath = Environment.GetEnvironmentVariable("ADMINCORE_CONFIGCENTER_PATH");
-            Environment.SetEnvironmentVariable("ADMINCORE_CONFIGCENTER_PATH", Path.Combine(AppContext.BaseDirectory, "ConfigCenter"));
+            Environment.SetEnvironmentVariable("ADMINCORE_CONFIGCENTER_PATH", _configPath);
             Environment.SetEnvironmentVariable(FixtureSwitch, "true");
             builder.UseEnvironment(EnvName);
             if (_logger is not null)
@@ -539,7 +544,7 @@ public sealed class P0DataPermissionAcceptanceTests
 
     private static async Task<P0Access> SeedAccessAsync(IFreeSql db, string suffix)
     {
-        const string password = "P0-DP-MySql-Only";
+        var password = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
         var orgA = NewOrg("P0-DP-A-" + suffix);
         var orgB = NewOrg("P0-DP-B-" + suffix);
         await db.Insert(new[] { orgA, orgB }).ExecuteAffrowsAsync();
@@ -667,17 +672,22 @@ public sealed class P0DataPermissionAcceptanceTests
         Id = YitIdHelper.NextId(), ParentId = 0, Name = code, Code = code, Type = RoleType.Role, DataScope = DataScope.Custom
     };
 
-    private static UserEntity NewUser(string userName, long orgId, string password, UserType userType = UserType.DefaultUser) => new()
+    private static UserEntity NewUser(string userName, long orgId, string password, UserType userType = UserType.DefaultUser)
     {
-        Id = YitIdHelper.NextId(), UserName = userName, Password = MD5Encrypt.Encrypt32(password),
-        PasswordEncryptType = PasswordEncryptType.MD5Encrypt32, Name = userName, NickName = userName,
-        OrgId = orgId, Type = userType, Enabled = true
-    };
+        var user = new UserEntity
+        {
+            Id = YitIdHelper.NextId(), UserName = userName, Name = userName, NickName = userName,
+            PasswordEncryptType = PasswordEncryptType.PasswordHasher,
+            OrgId = orgId, Type = userType, Enabled = true
+        };
+        user.Password = new PasswordHasher<UserEntity>().HashPassword(user, password);
+        return user;
+    }
 
-    private static void WriteHostConfigs(string mainConnection, string logConnection)
+    private void WriteHostConfigs(string mainConnection, string logConnection)
     {
-        var directory = Path.Combine(AppContext.BaseDirectory, "ConfigCenter");
-        Directory.CreateDirectory(directory);
+        var directory = _fixture.ConfigPath;
+        _fixture.WriteJwt(EnvName);
         var logDb = new Dictionary<string, object>
         {
             ["key"] = "logdb", ["assemblyNames"] = new[] { "ZhonTai.Admin" }, ["includeEntityDbs"] = new[] { "Log" },

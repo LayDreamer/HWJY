@@ -1,0 +1,283 @@
+{
+  "Identity": {
+    "Source": "Nc",
+    "Instance": "hwjy_src01_Nc",
+    "Company": 901,
+    "Org": "Nc-ORG",
+    "Book": "Nc-BOOK"
+  },
+  "Snapshot": "hwjy_src01_snapshot1",
+  "Count": 9,
+  "Rows": [
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Voucher",
+      "Id": "N1",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Posted",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-01",
+        "Number": "NON1",
+        "Currency": "USD",
+        "LocalCurrency": "CNY",
+        "Document": "DOC1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Entry",
+      "Id": "N1D",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Voucher": "N1",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Account": "ACCD",
+        "Dimension": "DIM",
+        "Side": "D",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Entry",
+      "Id": "N1C",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Voucher": "N1",
+        "HeaderVersion": "1",
+        "Line": "2",
+        "Account": "ACCC",
+        "Dimension": "DIM",
+        "Side": "C",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Voucher",
+      "Id": "N2",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Red",
+      "Original": "N1",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-02",
+        "Number": "NON2",
+        "Currency": "USD",
+        "LocalCurrency": "CNY",
+        "Document": "DOC2"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Entry",
+      "Id": "N2D",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Voucher": "N2",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Account": "ACCD",
+        "Dimension": "DIM",
+        "Side": "D",
+        "Amount": "-12.34000000",
+        "LocalAmount": "-89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Entry",
+      "Id": "N2C",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Voucher": "N2",
+        "HeaderVersion": "1",
+        "Line": "2",
+        "Account": "ACCC",
+        "Dimension": "DIM",
+        "Side": "C",
+        "Amount": "-12.34000000",
+        "LocalAmount": "-89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Voucher",
+      "Id": "N1",
+      "Version": 2,
+      "BusinessDate": "2026-03-01",
+      "Changed": "2026-03-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Corrected",
+      "Original": "N1",
+      "From": "2026-03-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-03",
+        "Number": "NON1",
+        "Currency": "USD",
+        "LocalCurrency": "CNY",
+        "Document": "DOC1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Entry",
+      "Id": "N1D",
+      "Version": 2,
+      "BusinessDate": "2026-03-01",
+      "Changed": "2026-03-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-03-01",
+      "Until": null,
+      "Data": {
+        "Voucher": "N1",
+        "HeaderVersion": "2",
+        "Line": "1",
+        "Account": "ACCD",
+        "Dimension": "DIM",
+        "Side": "D",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Nc",
+        "Instance": "hwjy_src01_Nc",
+        "Company": 901,
+        "Org": "Nc-ORG",
+        "Book": "Nc-BOOK"
+      },
+      "Object": "Entry",
+      "Id": "N1C",
+      "Version": 2,
+      "BusinessDate": "2026-03-01",
+      "Changed": "2026-03-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-03-01",
+      "Until": null,
+      "Data": {
+        "Voucher": "N1",
+        "HeaderVersion": "2",
+        "Line": "2",
+        "Account": "ACCC",
+        "Dimension": "DIM",
+        "Side": "C",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1"
+      }
+    }
+  ]
+}

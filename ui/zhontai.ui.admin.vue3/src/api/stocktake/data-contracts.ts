@@ -74,6 +74,8 @@ export interface TaskView {
 }
 
 export interface Plan {
+  dealer?: string;
+  shop?: string;
   cycle?: string | null;
   category?: string | null;
   period?: string | null;

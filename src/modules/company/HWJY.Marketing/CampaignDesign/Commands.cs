@@ -42,7 +42,7 @@ internal sealed partial class DesignStore
     static int Version(int? value) => value is > 0 and < int.MaxValue ? value.Value : throw Invalid("请核对原版本");
     void Validate(DesignConfig config, DesignRow row)
     {
-        var trial = DesignRules.Evaluate(config,row.Used,TemplateOk(row));
+        var trial = DesignRules.Evaluate(config,row.Used,TemplateOk(row),terms:terms);
         if (!trial.Valid) throw Invalid($"{trial.Issues[0].Field} · {trial.Issues[0].Reason}");
     }
     void Append(long id, int rev, string op, string name, DesignConfig config, string status, bool enabled,

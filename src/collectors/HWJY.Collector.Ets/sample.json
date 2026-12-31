@@ -1,0 +1,607 @@
+{
+  "Identity": {
+    "Source": "Ets",
+    "Instance": "hwjy_src01_Ets",
+    "Company": 901,
+    "Org": "Ets-ORG",
+    "Book": "Ets-BOOK"
+  },
+  "Snapshot": "hwjy_src01_snapshot1",
+  "Count": 24,
+  "Rows": [
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Product",
+      "Id": "{\"partition\":\"CBO.CBO_Inv\",\"company\":\"901\",\"parts\":[\"901\",\"P1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CorpCode": "901",
+        "Code": "P1",
+        "SKU": "S01",
+        "Spec": "500ml"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Production",
+      "Id": "{\"partition\":\"APS.APS_Batch\",\"company\":\"901\",\"parts\":[\"901\",\"B1\",\"P1\",\"L1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CorpCode": "901",
+        "BatchCode": "B1",
+        "InvCode": "P1",
+        "LineCode": "L1",
+        "Product": "{\"partition\":\"CBO.CBO_Inv\",\"company\":\"901\",\"parts\":[\"901\",\"P1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Segment",
+      "Id": "{\"partition\":\"RES.Res_ResData\",\"company\":\"901\",\"parts\":[\"R1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CorpCode": "901",
+        "ResCode": "R1",
+        "Partition": "APS.APS_CodeData"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Code",
+      "Id": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"000Case\",\"R1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CorpCode": "901",
+        "Code": "000Case",
+        "ResCode": "R1",
+        "Partition": "APS.APS_CodeData",
+        "Level": "Case",
+        "Item": "U0",
+        "Production": "{\"partition\":\"APS.APS_Batch\",\"company\":\"901\",\"parts\":[\"901\",\"B1\",\"P1\",\"L1\"]}",
+        "Charset": "UTF-8"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Code",
+      "Id": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"000Box\",\"R1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CorpCode": "901",
+        "Code": "000Box",
+        "ResCode": "R1",
+        "Partition": "APS.APS_CodeData",
+        "Level": "Box",
+        "Item": "U1",
+        "Production": "{\"partition\":\"APS.APS_Batch\",\"company\":\"901\",\"parts\":[\"901\",\"B1\",\"P1\",\"L1\"]}",
+        "Charset": "UTF-8"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Code",
+      "Id": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"0000000000000000aZ  \",\"R1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CorpCode": "901",
+        "Code": "0000000000000000aZ  ",
+        "ResCode": "R1",
+        "Partition": "APS.APS_CodeData",
+        "Level": "Bottle",
+        "Item": "U2",
+        "Production": "{\"partition\":\"APS.APS_Batch\",\"company\":\"901\",\"parts\":[\"901\",\"B1\",\"P1\",\"L1\"]}",
+        "Charset": "UTF-8"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Code",
+      "Id": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00Ab \",\"R1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": "2026-02-01",
+      "Data": {
+        "CorpCode": "901",
+        "Code": "00Ab ",
+        "ResCode": "R1",
+        "Partition": "APS.APS_CodeData",
+        "Level": "CapOuter",
+        "Item": "U2",
+        "Production": "{\"partition\":\"APS.APS_Batch\",\"company\":\"901\",\"parts\":[\"901\",\"B1\",\"P1\",\"L1\"]}",
+        "Charset": "UTF-8"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Code",
+      "Id": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00ab\",\"R1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CorpCode": "901",
+        "Code": "00ab",
+        "ResCode": "R1",
+        "Partition": "APS.APS_CodeData",
+        "Level": "CapInner",
+        "Item": "U2",
+        "Production": "{\"partition\":\"APS.APS_Batch\",\"company\":\"901\",\"parts\":[\"901\",\"B1\",\"P1\",\"L1\"]}",
+        "Charset": "UTF-8"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Code",
+      "Id": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00NEXT\",\"R1\"]}",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "CorpCode": "901",
+        "Code": "00NEXT",
+        "ResCode": "R1",
+        "Partition": "APS.APS_CodeData",
+        "Level": "CapOuter",
+        "Item": "U2",
+        "Production": "{\"partition\":\"APS.APS_Batch\",\"company\":\"901\",\"parts\":[\"901\",\"B1\",\"P1\",\"L1\"]}",
+        "Charset": "UTF-8"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Packing",
+      "Id": "PK0",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Parent": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"000Case\",\"R1\"]}",
+        "Child": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"000Box\",\"R1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Packing",
+      "Id": "PK1",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Parent": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"000Box\",\"R1\"]}",
+        "Child": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"0000000000000000aZ  \",\"R1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Packing",
+      "Id": "PK2",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": "2026-02-01",
+      "Data": {
+        "Parent": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"0000000000000000aZ  \",\"R1\"]}",
+        "Child": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00Ab \",\"R1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Packing",
+      "Id": "PK3",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Parent": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"0000000000000000aZ  \",\"R1\"]}",
+        "Child": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00NEXT\",\"R1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Pair",
+      "Id": "A",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": "2026-02-01",
+      "Data": {
+        "Outer": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00Ab \",\"R1\"]}",
+        "Inner": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00ab\",\"R1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Pair",
+      "Id": "B",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Outer": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00NEXT\",\"R1\"]}",
+        "Inner": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00ab\",\"R1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Replacement",
+      "Id": "CH",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Active",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Old": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00Ab \",\"R1\"]}",
+        "New": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"00NEXT\",\"R1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Receipt",
+      "Id": "IN",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CodeRef": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"000Case\",\"R1\"]}",
+        "Production": "{\"partition\":\"APS.APS_Batch\",\"company\":\"901\",\"parts\":[\"901\",\"B1\",\"P1\",\"L1\"]}",
+        "Bill": "I1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Shipment",
+      "Id": "OUT",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CodeRef": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"000Case\",\"R1\"]}",
+        "Channel": "CH1",
+        "Bill": "O1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Scan",
+      "Id": "S",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Observed",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "CodeRef": "{\"partition\":\"APS.APS_CodeData\",\"company\":\"901\",\"parts\":[\"901\",\"0000000000000000aZ  \",\"R1\"]}"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Campaign",
+      "Id": "ACT",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Historical",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "RuleVersion": "LEGACY-1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Prize",
+      "Id": "W",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Won",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Scan": "S",
+        "Campaign": "ACT"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Reward",
+      "Id": "R",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Prize": "W",
+        "Kind": "Coupon"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Redemption",
+      "Id": "RD",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Reward": "R",
+        "Evidence": "E1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Ets",
+        "Instance": "hwjy_src01_Ets",
+        "Company": 901,
+        "Org": "Ets-ORG",
+        "Book": "Ets-BOOK"
+      },
+      "Object": "Redemption",
+      "Id": "RD",
+      "Version": 2,
+      "BusinessDate": "2026-03-01",
+      "Changed": "2026-03-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Cancelled",
+      "Original": "RD",
+      "From": "2026-03-01",
+      "Until": null,
+      "Data": {
+        "Reward": "R",
+        "Evidence": "E1"
+      }
+    }
+  ]
+}

@@ -29,6 +29,12 @@ internal static partial class Lab
             if (id.Contains("follow")) Store.Append(unit, Envelope(id.Replace("follow", "child")), "A");
             if (fault == 3) throw new Injected();
             if (pause != null) await pause();
+            if (Mode == "cancel-in-flight")
+            {
+                Signal("executing-" + id);
+                try { await Task.Delay(Timeout.Infinite, ct); }
+                finally { if (ct.IsCancellationRequested) Signal("cancelled-" + id); }
+            }
             if (Mode == "hold")
             {
                 Signal("held-" + Environment.ProcessId);

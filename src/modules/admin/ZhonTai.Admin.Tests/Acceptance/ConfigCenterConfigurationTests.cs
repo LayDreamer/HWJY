@@ -109,6 +109,48 @@ public sealed class ConfigCenterConfigurationTests
         }
     }
 
+    [Fact]
+    public void HostFixtureIsPrivateStableAcrossRestartsAndRemovedOnDispose()
+    {
+        string path;
+        using (var first = new AcceptanceHostFixture())
+        using (var second = new AcceptanceHostFixture())
+        {
+            path = first.ConfigPath;
+            Assert.NotEqual(path, second.ConfigPath);
+            Assert.False(first.UserName == second.UserName || first.Password == second.Password ||
+                         first.SigningKey == second.SigningKey);
+            first.WriteJwt("HostMySqlAcceptance");
+            second.WriteJwt("P0DataPermissionAcceptance");
+            using var a = Load(path, "HostMySqlAcceptance");
+            using var b = Load(second.ConfigPath, "P0DataPermissionAcceptance");
+            using var production = Load(path, "Production");
+            Assert.True(a["JwtConfig:SecurityKey"] == first.SigningKey);
+            Assert.True(b["JwtConfig:SecurityKey"] == second.SigningKey);
+            Assert.False(production["JwtConfig:SecurityKey"] == first.SigningKey);
+            Assert.Throws<ArgumentOutOfRangeException>(() => first.WriteJwt("Production"));
+            first.WriteJwt("HostMySqlAcceptance");
+            using var restarted = Load(path, "HostMySqlAcceptance");
+            Assert.True(restarted["JwtConfig:SecurityKey"] == first.SigningKey);
+        }
+        Assert.False(Directory.Exists(path));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("short")]
+    public void ProductionCannotIssueTokensWithoutAUsableKey(string key)
+    {
+        using var scope = new ConfigScope();
+        scope.Write("jwtconfig.json", System.Text.Json.JsonSerializer.Serialize(new { JwtConfig = new { SecurityKey = key } }));
+        using var config = Load(scope.Directory, "Production");
+        var jwt = new ZhonTai.Admin.Core.Configs.JwtConfig();
+        config.GetSection("JwtConfig").Bind(jwt);
+        var issuer = new ZhonTai.Admin.Core.Auth.UserToken(jwt);
+        Assert.ThrowsAny<ArgumentException>(() => issuer.Create([]));
+    }
+
     private static ConfigurationManager Load(string directory, string environment)
     {
         var configuration = new ConfigurationManager();

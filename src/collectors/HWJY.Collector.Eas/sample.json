@@ -1,0 +1,439 @@
+{
+  "Identity": {
+    "Source": "Eas",
+    "Instance": "hwjy_src01_Eas",
+    "Company": 901,
+    "Org": "Eas-ORG",
+    "Book": "Eas-BOOK"
+  },
+  "Snapshot": "hwjy_src01_snapshot1",
+  "Count": 15,
+  "Rows": [
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Document",
+      "Id": "DOC1",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Confirmed",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-01",
+        "Number": "DOC1",
+        "Kind": "Sale",
+        "Currency": "USD",
+        "LocalCurrency": "CNY"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Detail",
+      "Id": "L0",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Document": "DOC1",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1",
+        "StockEvidence": "ERP0"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Document",
+      "Id": "DOC2",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Returned",
+      "Original": "DOC1",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-02",
+        "Number": "DOC2",
+        "Kind": "Return",
+        "Currency": "USD",
+        "LocalCurrency": "CNY"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Detail",
+      "Id": "L1",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Document": "DOC2",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1",
+        "StockEvidence": "ERP1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Document",
+      "Id": "DOC3",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Confirmed",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-02",
+        "Number": "DOC3",
+        "Kind": "StockOut",
+        "Currency": "USD",
+        "LocalCurrency": "CNY"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Detail",
+      "Id": "L2",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Document": "DOC3",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1",
+        "StockEvidence": "ERP2"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Document",
+      "Id": "DOC4",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Confirmed",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-02",
+        "Number": "DOC4",
+        "Kind": "Cost",
+        "Currency": "USD",
+        "LocalCurrency": "CNY"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Detail",
+      "Id": "L3",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Document": "DOC4",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1",
+        "StockEvidence": "ERP3"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Document",
+      "Id": "DOC5",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Confirmed",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-02",
+        "Number": "DOC5",
+        "Kind": "Expense",
+        "Currency": "USD",
+        "LocalCurrency": "CNY"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Detail",
+      "Id": "L4",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Document": "DOC5",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1",
+        "StockEvidence": "ERP4"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Document",
+      "Id": "DOC6",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Confirmed",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-02",
+        "Number": "DOC6",
+        "Kind": "StockIn",
+        "Currency": "USD",
+        "LocalCurrency": "CNY"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Detail",
+      "Id": "L5",
+      "Version": 1,
+      "BusinessDate": "2026-02-01",
+      "Changed": "2026-02-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-02-01",
+      "Until": null,
+      "Data": {
+        "Document": "DOC6",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1",
+        "StockEvidence": "ERP5"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Voucher",
+      "Id": "E1",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Posted",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Period": "2026-01",
+        "Number": "NOE1",
+        "Currency": "USD",
+        "LocalCurrency": "CNY",
+        "Document": "DOC1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Entry",
+      "Id": "E1D",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Voucher": "E1",
+        "HeaderVersion": "1",
+        "Line": "1",
+        "Account": "ACCD",
+        "Dimension": "DIM",
+        "Side": "D",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1"
+      }
+    },
+    {
+      "Scope": {
+        "Source": "Eas",
+        "Instance": "hwjy_src01_Eas",
+        "Company": 901,
+        "Org": "Eas-ORG",
+        "Book": "Eas-BOOK"
+      },
+      "Object": "Entry",
+      "Id": "E1C",
+      "Version": 1,
+      "BusinessDate": "2026-01-01",
+      "Changed": "2026-01-01T12:00:00+00:00",
+      "Batch": "hwjy_src01_b1",
+      "Status": "Recorded",
+      "Original": "",
+      "From": "2026-01-01",
+      "Until": null,
+      "Data": {
+        "Voucher": "E1",
+        "HeaderVersion": "1",
+        "Line": "2",
+        "Account": "ACCC",
+        "Dimension": "DIM",
+        "Side": "C",
+        "Amount": "12.34000000",
+        "LocalAmount": "89.12345678",
+        "Quantity": "1.00000001",
+        "Unit": "EA",
+        "OriginalLine": "1"
+      }
+    }
+  ]
+}

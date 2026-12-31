@@ -203,7 +203,7 @@ internal sealed class Bootstrap(LocalTarget env)
             var rev=HWJY.Data.SourcePolicy.Revision(db,p,cfg.Org);
             var roster=HWJY.Data.SourcePolicy.Resolve(db,env,p,rev);
             await Register(env,ods,roster.Bind(env,p,rev),roster,
-                db.Number("SELECT minimum_version FROM int_nd_policy WHERE alias_name=@p0",p.Alias));
+                db.Number("SELECT minimum_version FROM int_nd_policy WHERE alias_name=@p0",p.Alias),rev);
         }
     }
 
@@ -218,18 +218,43 @@ internal sealed class Bootstrap(LocalTarget env)
         return p with {Page=r.GetInt32(0), Timeout=r.GetInt32(1), Retries=r.GetInt32(2), ProfileVersion=r.GetInt32(3)};
     }
 
-    internal static async Task Register(ICollectionRuntime env,MySqlConnection ods, HWJY.Collector.Core.SourceProfile? selected = null,IReadRoster? approved=null,long minimum=0)
+    internal static async Task RegisterApproved(ICollectionRuntime env,MySqlConnection target)
+    {
+        using var policy=new HWJY.Data.Sql(env.Open(env.Settings.Main,"g1_query"));
+        foreach(var p in env.Settings.Sources)
+        {
+            var rev=HWJY.Data.SourcePolicy.Revision(policy,p,env.Settings.Org);
+            var keys=HWJY.Data.SourcePolicy.Resolve(policy,env,p,rev);
+            await Register(env,target,keys.Bind(env,p,rev),keys,revision:rev);
+        }
+    }
+
+    internal static async Task Register(ICollectionRuntime env,MySqlConnection ods, HWJY.Collector.Core.SourceProfile? selected = null,IReadRoster? approved=null,long minimum=0,int revision=1)
     {
         foreach (var source in selected == null ? env.Settings.Sources : new[] {selected})
         {
-            await using var reader = (NandaSnapshot)await NandaSnapshot.Open(env.Reader(source), source, default,approved??env.Roster);
             var inputs = new List<(long Id, string Name, string Digest, string Config, int Count)>();
-            foreach (var table in source.Objects)
+            if(env.Local)
             {
-                var (schema, count) = await reader.Inspect(table, default);
-                inputs.Add((table.Id, table.Name, schema, reader.Configuration(table), count));
+                await using var reader=(NandaSnapshot)await NandaSnapshot.Open(env.Reader(source),source,default,approved??env.Roster);
+                foreach(var table in source.Objects)
+                {
+                    var (schema,count)=await reader.Inspect(table,default);
+                    inputs.Add((table.Id,table.Name,schema,reader.Configuration(table),count));
+                }
+                await reader.Verify(default);
             }
-            await reader.Verify(default);
+            else
+            {
+                var keys=approved as ApprovedKeys??throw new InvalidDataException("G1.Scope");
+                var rows=await SourceCheck.Inspect(env,source,keys,revision,"register",default);
+                using var main=new HWJY.Data.Sql(env.Open(env.Settings.Main,"g1_query"));
+                if(HWJY.Data.SourcePolicy.Resolve(main,env,source,revision).Bind(env,source,revision).Fingerprint!=source.Fingerprint ||
+                   main.Number("SELECT COUNT(*) FROM int_nd_setting WHERE alias_name=@p0 AND enabled=1 AND version_no=@p1",source.Alias,source.ProfileVersion)!=1)
+                    throw new InvalidDataException("G1.StaleProof");
+                foreach(var (table,row) in source.Objects.Zip(rows))
+                    inputs.Add((table.Id,table.Name,row.Schema,NandaSnapshot.Configuration(source,table),row.Count));
+            }
             using var tx = ods.BeginTransaction();
             foreach (var value in inputs)
             {

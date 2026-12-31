@@ -30,8 +30,11 @@ namespace ZhonTai.Admin.Tests.Acceptance;
 /// 与 MySql8ProviderSchemaAndTransactionAreAccepted 的区别：后者只验证 Provider 层，
 /// 本测试启动完整 HostApp（结构同步 + 种子数据 + 任务调度表 + 真实 HTTP 管线）并指向 MySQL。
 /// </summary>
-public sealed partial class HostMySqlAcceptanceTests
+public sealed partial class HostMySqlAcceptanceTests : IClassFixture<AcceptanceHostFixture>
 {
+    private readonly AcceptanceHostFixture _fixture;
+    public HostMySqlAcceptanceTests(AcceptanceHostFixture fixture) => _fixture = fixture;
+
     private const string EnvName = "HostMySqlAcceptance";
     private const string MainConnectionVariable = "ADMINCORE_HOST_MYSQL";
     private const string LogConnectionVariable = "ADMINCORE_HOST_MYSQL_LOG";
@@ -244,19 +247,21 @@ public sealed partial class HostMySqlAcceptanceTests
         .UseAutoSyncStructure(false)
         .Build();
 
-    private static WebApplicationFactory<Program> CreateHost() => new HostMySqlAcceptanceFactory();
+    private WebApplicationFactory<Program> CreateHost() => new HostMySqlAcceptanceFactory(_fixture.ConfigPath);
 
     /// <summary>
     /// 以 HostMySqlAcceptance 环境启动宿主，使 ConfigCenter 下同后缀的配置文件最后加载并覆盖默认库配置。
     /// </summary>
     private sealed class HostMySqlAcceptanceFactory : WebApplicationFactory<Program>
     {
+        private readonly string _configPath;
+        internal HostMySqlAcceptanceFactory(string configPath) => _configPath = configPath;
         private string _originalConfigCenterPath;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             _originalConfigCenterPath = Environment.GetEnvironmentVariable("ADMINCORE_CONFIGCENTER_PATH");
-            Environment.SetEnvironmentVariable("ADMINCORE_CONFIGCENTER_PATH", Path.Combine(AppContext.BaseDirectory, "ConfigCenter"));
+            Environment.SetEnvironmentVariable("ADMINCORE_CONFIGCENTER_PATH", _configPath);
             builder.UseEnvironment(EnvName);
         }
 
@@ -267,7 +272,11 @@ public sealed partial class HostMySqlAcceptanceTests
         }
     }
 
-    private static Task LoginAsync(HttpClient client) => LoginAsync(client, "admin", "123asd");
+    private Task LoginAsync(HttpClient client)
+    {
+        _fixture.EnsureAdmin();
+        return LoginAsync(client, _fixture.UserName, _fixture.Password);
+    }
 
     private static async Task LoginAsync(HttpClient client, string userName, string password)
     {
@@ -283,7 +292,7 @@ public sealed partial class HostMySqlAcceptanceTests
         });
 
         var token = FindStringProperty(response, "accessToken");
-        Assert.False(string.IsNullOrWhiteSpace(token), $"登录未返回访问令牌：{response}");
+        Assert.False(string.IsNullOrWhiteSpace(token), "登录未返回访问令牌");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
@@ -383,12 +392,12 @@ public sealed partial class HostMySqlAcceptanceTests
     }
 
     /// <summary>
-    /// 把宿主配置写到测试输出目录的 ConfigCenter，环境名后缀的文件最后加载，可覆盖 dbconfig.json。
+    /// 把宿主配置写到夹具独占的 ConfigCenter，环境名后缀的文件最后加载，可覆盖 dbconfig.json。
     /// </summary>
-    private static void WriteHostConfigs(string mainConnection, string logConnection)
+    private void WriteHostConfigs(string mainConnection, string logConnection)
     {
-        var directory = Path.Combine(AppContext.BaseDirectory, "ConfigCenter");
-        Directory.CreateDirectory(directory);
+        var directory = _fixture.ConfigPath;
+        _fixture.WriteJwt(EnvName);
 
         var logDb = new Dictionary<string, object>
         {

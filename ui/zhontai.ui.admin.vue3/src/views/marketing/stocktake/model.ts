@@ -73,7 +73,7 @@ export function sourceFacts(plan?: Plan, snapshot?: Snapshot) {
   }
 }
 
-export function defaultPlan(): Required<Plan> {
+export function defaultPlan(): Required<Omit<Plan, 'dealer' | 'shop'>> & Pick<Plan, 'dealer' | 'shop'> {
   return {
     cycle: 'first',
     category: 'channel1',
@@ -175,4 +175,32 @@ export function differenceReport(shown: PageView, fresh: PageView) {
     后续只读量: row.comparison?.afterCutoff ?? null,
     待核事项: row.comparison?.errors ?? [],
   }))
+}
+
+export function parseBatch(text: string): DraftLine[] {
+  const rows = text
+    .replace(/^\uFEFF/, '')
+    .replace(/\r?\n$/, '')
+    .split(/\r?\n/)
+  if (rows.shift() !== '方式,样本码,数量,单位' || !rows.length || rows.length > 200) throw new Error('请使用模板，单批 1 至 200 行')
+  const seen = new Set<string>()
+  const parsed = rows.map((row, index) => {
+    const [mode, code, qty, unit] = row.split(',')
+    const field = '第 ' + (index + 2) + ' 行'
+    if (
+      row.split(',').length !== 4 ||
+      !['batch', 'code', 'uncoded'].includes(mode) ||
+      !/^(0|[1-9]\d{0,6})$/.test(qty) ||
+      !['箱', '盒', '瓶'].includes(unit) ||
+      (mode === 'code' ? !/^(BOT|BOX|PACK)-\d{2,3}$/.test(code) : !!code)
+    )
+      throw new Error(field + ' 字段、样本码或单位有误')
+    const key = code || row
+    if (seen.has(key)) throw new Error(field + ' 重复')
+    seen.add(key)
+    return { mode, code: code || undefined, quantity: Number(qty), unit }
+  })
+  const error = validateLines(parsed)
+  if (error) throw new Error(error)
+  return parsed
 }

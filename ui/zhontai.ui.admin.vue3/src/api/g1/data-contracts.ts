@@ -79,6 +79,14 @@ export interface ResultOutputCenter {
 }
 
 export interface Center {
+  collector?: string;
+  agentHeartbeat?: string | null;
+  agentState?: string;
+  checkedAt?: string | null;
+  preflight?: string;
+  leaseUntil?: string | null;
+  nextDue?: string | null;
+  lastActivity?: string | null;
   instance?: string | null;
   company?: string | null;
   setting?: ScopeSetting;
@@ -166,6 +174,7 @@ export interface PageRunInfo {
 }
 
 export interface RunInfo {
+  recentBatches?: BatchInfo[] | null;
   id?: string | null;
   round?: string | null;
   instance?: string | null;

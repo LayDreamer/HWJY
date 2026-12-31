@@ -17,16 +17,33 @@ var root=Path.GetFullPath("database/mysql");
 var local=Path.Combine(root,"g1-local");
 string Admin(string db)
 {
-    var cs=new MySqlConnectionStringBuilder(rt.Connection(cfg.Main,"g1_query")){
+    var cs=new MySqlConnectionStringBuilder(db==cfg.Ods?rt.Connection(db,"g1_ods_query"):rt.Connection(cfg.Main,"g1_query")){
         Database=db,UserID="root",Password=Required("MYSQL_PWD"),AllowUserVariables=true
     };
     return cs.ConnectionString;
+}
+if(args is ["register"])
+{
+    using var target=new MySqlConnection(Admin(cfg.Ods));
+    target.Open();
+    if(new MySqlCommand("SELECT @@server_uuid",target).ExecuteScalar()?.ToString()!=Required("PROOF_ODS_UUID") ||
+        Convert.ToInt64(new MySqlCommand("SELECT COUNT(*) FROM int_source_object",target).ExecuteScalar())!=0)
+        throw new InvalidOperationException("Unexpected registration target");
+    await Bootstrap.RegisterApproved(rt,target);
+    Console.WriteLine("Independent registration, approved roster, no center source credentials PASS");
+    return;
 }
 using var main=new MySqlConnection(Admin(cfg.Main));
 main.Open();
 if(new MySqlCommand("SELECT @@server_uuid",main).ExecuteScalar()?.ToString()!=Required("PROOF_UUID") ||
    Convert.ToInt64(new MySqlCommand("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('hw_main','hw_ods','hw_log')",main).ExecuteScalar())!=0)
     throw new InvalidOperationException("Fixture must be fresh");
+using var ods=new MySqlConnection(Admin(cfg.Ods));
+ods.Open();
+var odsUuid=Environment.GetEnvironmentVariable("PROOF_ODS_UUID")??Required("PROOF_UUID");
+if(new MySqlCommand("SELECT @@server_uuid",ods).ExecuteScalar()?.ToString()!=odsUuid ||
+   Convert.ToInt64(new MySqlCommand("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='hw_ods'",ods).ExecuteScalar())!=0)
+    throw new InvalidOperationException("Unexpected ODS fixture");
 void Apply(string db,string folder,string name)
 {
     var release=new P0MigrationExecutor(Admin(db),folder);
@@ -50,8 +67,6 @@ exec.Recover(manifest,"20261229.116","empty proof recovery");
 exec.Verify(manifest);
 Console.WriteLine("Migration .116 upgrade repeat rollback recovery PASS");
 Bootstrap.Users(main,cfg.Org,name=>Required("PROOF_"+name));
-using var ods=new MySqlConnection(Admin(cfg.Ods));
-ods.Open();
 foreach(var p in cfg.Sources)
 {
     using var grants=new MySqlCommand("""
@@ -81,6 +96,5 @@ foreach(var p in cfg.Sources)
             entry.ExecuteNonQuery();
         }
     }
-    var roster=new ApprovedKeys(p.Alias,p.Instance,p.Company,p.Database,keys);
-    await Bootstrap.Register(rt,ods,roster.Bind(rt,p,1),roster);
+
 }

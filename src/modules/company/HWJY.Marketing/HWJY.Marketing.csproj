@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HWJY.Marketing.Tests" />
+    <InternalsVisibleTo Include="HWJY.Collector.Collect02.Tests" />
+    <ProjectReference Include="../Hwjy.Messaging/Contracts/Hwjy.Messaging.Contracts.csproj" />
     <ProjectReference Include="../HWJY.Marketing.Contracts/HWJY.Marketing.Contracts.csproj" />
     <ProjectReference Include="../HWJY.Data.Contracts/HWJY.Data.Contracts.csproj" />
     <ProjectReference Include="../../admin/ZhonTai.Admin.Core/ZhonTai.Admin.Core.csproj" />

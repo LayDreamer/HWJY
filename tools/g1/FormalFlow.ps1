@@ -7,7 +7,7 @@ $env:ADMINCORE_CONFIGCENTER_PATH="$hostDir/ConfigCenter"
 & dotnet publish src/modules/admin/ZhonTai.Admin.Host -c Release --no-build --no-restore -o $hostDir *> "$dir/build.log"
 if($LASTEXITCODE){throw 'Proof host'}
 @{
- AppConfig=@{assemblyNames=@('ZhonTai.Admin','Hwjy.G0','HWJY.Data');varifyCode=@{enable=$false}}
+ AppConfig=@{corUrls=@("http://127.0.0.1:18601");assemblyNames=@('ZhonTai.Admin','Hwjy.G0','HWJY.Data');varifyCode=@{enable=$false}}
  JwtConfig=@{SecurityKey=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))}
 } | ConvertTo-Json -Depth 6 | Set-Content "$hostDir/ConfigCenter/zzProof.Development.json" -Encoding utf8NoBOM
 $api="http://127.0.0.1:$($profile.apiPort)"
@@ -36,7 +36,10 @@ function Invoke-ProofTick {
  & dotnet $app tick
  if($LASTEXITCODE){throw 'Task failed'}
 }
-function Read-Proof($sql){Invoke-ProofSql $mdb "USE hw_main; $sql"}
+function Read-Proof($sql){
+ if($sql -match 'hw_ods\.|proof-(entered|resume|claim|exit)'){Invoke-ProofSql $odb "USE hw_ods; $sql"}
+ else{Invoke-ProofSql $mdb "USE hw_main; $sql"}
+}
 Start-ProofApi
 $operator=Connect-Proof operator
 $reviewer=Connect-Proof reviewer
@@ -56,7 +59,7 @@ $reviewer=Connect-Proof reviewer
 # Interrupt after the durable claim, before scheduling on ODS. Only on the
 # randomly labelled disposable server. Expire the heartbeat explicitly.
 if((docker --context desktop-linux inspect -f '{{index .Config.Labels "hwjy.formal-proof"}}' $mdb) -cne $tag){throw 'Proof only'}
-Invoke-ProofSql $mdb @"
+Invoke-ProofSql $odb @"
 USE hw_ods;
 DELIMITER //
 CREATE TRIGGER proof_claim BEFORE INSERT ON int_nd_floor FOR EACH ROW
@@ -83,7 +86,8 @@ if($i -eq 60 -or !$claimed){throw 'No durable claim'}
 $workerProcess.Kill($true)
 $workerProcess.WaitForExit()
 $null=Read-Proof "SELECT GET_LOCK('proof-exit',0);DO SLEEP(0.5)"
-Read-Proof "DROP TRIGGER hw_ods.proof_claim; UPDATE int_nd_task SET heartbeat=UTC_TIMESTAMP(6)-INTERVAL 100 SECOND WHERE id=$claimed AND state='Running' AND fence=1"
+Read-Proof "DROP TRIGGER hw_ods.proof_claim"
+Read-Proof "UPDATE int_nd_task SET heartbeat=UTC_TIMESTAMP(6)-INTERVAL 100 SECOND WHERE id=$claimed AND state='Running' AND fence=1"
 $workerProcess=Start-Process dotnet -ArgumentList $app,'--worker' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$dir/worker.out" -RedirectStandardError "$dir/worker.err"
 for($i=0;$i -lt 150;$i++){
  if($workerProcess.HasExited -or (Read-Proof "SELECT COUNT(*) FROM int_nd_task WHERE state='Failed'") -ne 0){throw 'Worker failed'}
@@ -95,7 +99,8 @@ if($i -eq 150){throw 'Worker timeout'}
 if($LASTEXITCODE){throw 'Health'}
 $workerProcess.Kill($true)
 $workerProcess.WaitForExit()
-if((Read-Proof "SELECT COUNT(*) FROM int_nd_task t JOIN hw_ods.int_nd_permit p ON p.round_id=t.run_id AND p.task_fence=t.fence WHERE t.id=$claimed AND t.fence=2 AND t.state='Done'") -ne 1){throw 'Takeover fence'}
+$claimedRound=Read-Proof "SELECT run_id FROM int_nd_task WHERE id=$claimed AND fence=2 AND state='Done'"
+if(!$claimedRound -or (Read-Proof "SELECT COUNT(*) FROM hw_ods.int_nd_permit WHERE round_id=$claimedRound AND task_fence=2") -ne 1){throw 'Takeover fence'}
 Write-Host "API restart durable queue and --worker 6/6 PASS"
 Write-Host "Forced worker exit task=$claimed after claim, simulated expiry, restart fence=2 single permit PASS"
 $total=0
@@ -117,6 +122,7 @@ foreach($s in $profile.sources){
   $page=Invoke-ProofApi browse @{source=$s.alias;table=$o.table}
   $count=$rawCounts[$o.table]
   if(!$count -or $count -ne $o.staged -or $count -ne $o.rows -or $count -ne $page.total -or $page.round -ne $o.round){throw "Mismatch $($o.table)"}
+   if(@($page.items.id|Sort-Object -Unique).Count -ne $count){throw "Nonunique $($o.table)"}
   Write-Host "COUNT $($s.alias) $($o.table) $count $($o.staged) $($o.rows) $($page.total) 0 $($page.round)"
   $total++
  }
@@ -144,12 +150,22 @@ $null=Invoke-ProofApi rebuild $inputRebuild
 $page=Invoke-ProofApi browse @{source=$source;table='Product'}
 if($page.items[0].rebuiltTarget -ne $mapping.target -or (Read-Proof "SELECT COUNT(*) FROM mdm_nd_link WHERE creator<>reviewer AND valid_from IS NOT NULL") -ne 1){throw 'Map/rebuild'}
 Write-Host "Range, mapping by distinct actors, rebuild and API read round=$round PASS"
-if((Read-Proof "SELECT COUNT(*) FROM hw_ods.int_projection_work w JOIN std_projection_applied a ON a.scope_version_id=w.scope_version_id AND BINARY a.projector_id=BINARY w.projector_id AND a.projector_version=w.projector_version AND a.mapping_version=w.mapping_version AND BINARY a.subject_key=BINARY w.subject_key AND a.inputs=w.inputs WHERE w.state='Done' AND a.visible=1") -ne 13){throw 'Confirmation'}
+$keys="scope_version_id,projector_id,projector_version,mapping_version,subject_key,CAST(inputs AS CHAR)"
+$work=@(Read-Proof "SELECT $keys FROM hw_ods.int_projection_work WHERE state='Done'")
+$applied=@(Read-Proof "SELECT $keys FROM std_projection_applied WHERE visible=1")
+if($work.Count -ne 13 -or (Compare-Object $work $applied -CaseSensitive)){throw 'Confirmation'}
 Write-Host "Five keys and inputs 13/13 PASS"
+if($AgentDirectory){
+ . "$PSScriptRoot/RecoveryProof.ps1"
+ $socket="$dir/race"
+ $env:HWJY_G1_SOCKET=$socket
+ Start-ProofAgent race --serve $agentCfg
+}
 . "$PSScriptRoot/FormalRace.ps1"
 $null=Invoke-ProofApi configure (New-ProofEdit $true)
 $null=Invoke-ProofApi dispatch @{source=$alias;action='full'}
 Invoke-ProofTick
+. "$PSScriptRoot/BoundaryProof.ps1"
 function Confirm-ProofRejection($name,$pattern){
  $lines=@(& dotnet $app preflight 2>&1)
  $codes=[regex]::Matches(($lines -join ' '),'G1\.[A-Za-z.]+|MySQL [0-9]+').Value -join ','
@@ -160,28 +176,31 @@ function Save-ProofProfile {
  $profile | ConvertTo-Json -Depth 15 -Compress | Set-Content $env:HWJY_FORMAL_PROFILE -Encoding utf8NoBOM
  $env:HWJY_PROFILE_SHA256=(Get-FileHash $env:HWJY_FORMAL_PROFILE).Hash.ToLowerInvariant()
 }
+$safeConnections=$profile.connections
+try{
+ $profile.connections+=@($agentConnections[0])
+ Save-ProofProfile
+ Confirm-ProofRejection mixed G1.CenterBinding
+}finally{$profile.connections=$safeConnections;Save-ProofProfile}
+$correctChannel=$env:HWJY_G1_CHANNEL
+try{
+ $env:HWJY_G1_CHANNEL=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+ Confirm-ProofRejection channel G1.Identity
+}finally{$env:HWJY_G1_CHANNEL=$correctChannel}
 $profile.enabled=$false
 Save-ProofProfile
 Confirm-ProofRejection disabled G1.Configuration
 $profile.enabled=$true
 $wrong=[guid]::NewGuid().ToString()
-foreach($b in $profile.connections | Where-Object database -eq hwjy_nd_history){$b.serverId=$wrong}
+foreach($b in $profile.sources){$b.expectedServer=$wrong}
 Save-ProofProfile
 Confirm-ProofRejection UUID G1.Identity
-foreach($b in $profile.connections | Where-Object database -eq hwjy_nd_history){$b.serverId=$servers.source.uuid}
+foreach($b in $profile.sources){$b.expectedServer=$servers.source.uuid}
 Save-ProofProfile
 Read-Proof "UPDATE int_nd_policy SET company_id=company_id+1 WHERE alias_name='$source'"
 Confirm-ProofRejection enterprise G1.Scope
 Read-Proof "UPDATE int_nd_policy SET company_id=company_id-1 WHERE alias_name='$source'"
-$revoke=@($master.objects.Keys | ForEach-Object {"REVOKE SELECT ON hwjy_nd_history.$_ FROM 'g1_nd_master_read'@'%';"})
-Invoke-ProofSql $sdb ($revoke -join ' ')
-# No schema rights: reject at connection selection. Then retain only SHOW
-# VIEW on the disposable schema to exercise the separate SELECT-only guard.
-Confirm-ProofRejection missing-select 'MySQL 1044'
-Invoke-ProofSql $sdb "GRANT SHOW VIEW ON hwjy_nd_history.* TO 'g1_nd_master_read'@'%';"
-Confirm-ProofRejection permission G1.ReadOnly
-Invoke-ProofSql $sdb "REVOKE SHOW VIEW ON hwjy_nd_history.* FROM 'g1_nd_master_read'@'%';"
-Invoke-ProofSql $sdb (($revoke -join ' ').Replace('REVOKE','GRANT').Replace(' FROM ',' TO '))
+# Missing SELECT and non-read privileges exercised on separate new identities in AgentProof.
 function Confirm-GroupFailure($case,$reason){
  $id=Invoke-ProofApi dispatch @{source=$source;action='full'}
  $log=@(& dotnet $app tick 2>&1)

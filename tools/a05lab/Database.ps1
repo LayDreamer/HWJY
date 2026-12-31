@@ -129,6 +129,17 @@ GRANT SELECT ON admincore_host_log.p0_schema_migration TO 'a05_log'@'%';
 GRANT SELECT, INSERT ON admincore_host_log.base_login_log TO 'a05_log'@'%';
 GRANT SELECT, INSERT ON admincore_host_log.base_operation_log TO 'a05_log'@'%';
 "@
+    if ($env:HWJY_CHANNEL_LAB -eq 'synthetic-v1') {
+        Assert-A05Db
+        Invoke-A05Sql @"
+GRANT INSERT,UPDATE ON admincore_host.mkt_ch_party TO 'a05_app'@'%';
+GRANT INSERT,UPDATE ON admincore_host.mkt_ch_item TO 'a05_app'@'%';
+GRANT INSERT ON admincore_host.mkt_ch_event TO 'a05_app'@'%';
+GRANT INSERT ON admincore_host.mkt_ch_fact TO 'a05_app'@'%';
+GRANT INSERT,UPDATE ON admincore_host.pub_outbox TO 'a05_app'@'%';
+GRANT INSERT ON admincore_host.pub_inbox TO 'a05_app'@'%';
+"@
+    }
     Write-A05Evidence 'Runtime restricted to login and task fields. History, receipt, item and both logs append-only.'
 }
 function Assert-A05Quiescent {

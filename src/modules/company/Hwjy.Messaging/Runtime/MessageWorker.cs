@@ -41,7 +41,7 @@ public static class Registration
         settings.Validate();
         services.AddSingleton(settings);
         services.AddScoped(sp => new MessageStore(database?.Invoke(sp) ??
-            sp.GetRequiredService<FreeSqlCloud>().Use(DbKeys.AdminDb), settings));
+            sp.GetRequiredService<FreeSqlCloud>().Use(DbKeys.AdminDb), settings) { Scope = sp.GetService<ILocalQueueScope>() });
         services.AddScoped<IOutboxWriter>(sp => sp.GetRequiredService<MessageStore>());
         if (workerMode && settings.Enabled) services.AddHostedService<MessageWorker>();
     }

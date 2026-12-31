@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <CollectorRoot Condition="'$(CollectorRoot)'==''">../../../src/collectors</CollectorRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Engine/Nanda.Segments.csproj" />
+    <Compile Include="$(CollectorRoot)/HWJY.Collector.Nanda/NandaSnapshot.cs" Link="ReferenceReader.cs" />
+    <EmbeddedResource Include="../../../database/mysql/g1-local/history.sql" Link="history.sql" />
+    <EmbeddedResource Include="candidate.sql" />
+  </ItemGroup>
+</Project>

@@ -7,7 +7,7 @@ using MySqlConnector;
 
 namespace HWJY.Collector.Nanda;
 
-public record CaptureInput(ApprovedKeys Keys,Window? Range,int Revision);
+public record CaptureInput(ApprovedKeys Keys,Window? Range,int Revision,string? Challenge=null);
 public record Window(string Table,long First,long Last,string[] Before,string[] After);
 public record Column(string Name, string Type, string Nullable, string Collation, string Key);
 
@@ -22,6 +22,8 @@ public sealed class NandaSnapshot : ISnapshot
     private IReadRoster? roster;
     private readonly Dictionary<long,long[][]> chunks=new();
     private int part;
+    private readonly HashSet<long> primaryOrder=[];
+    public List<ProbeRow> Checks {get;}=[];
     public Dictionary<string,string> Plans {get;}=new();
     private NandaSnapshot(MySqlConnection db, MySqlTransaction tx, SourceProfile source)
     {
@@ -73,6 +75,7 @@ public sealed class NandaSnapshot : ISnapshot
     {
         if (!source.Objects.Contains(table)) throw new InvalidDataException("G1.Object");
         var sql = $" FROM {Q(table.Name)} t ";
+        if(primaryOrder.Contains(table.Id)) sql+="FORCE INDEX (PRIMARY) ";
         if (NeedsKeys(table))
         {
             var ids=chunks[table.Id][part];
@@ -83,7 +86,7 @@ public sealed class NandaSnapshot : ISnapshot
             return where+(roster!.PhysicalScope(source) ? " AND t.mock_scope=@company" : "");
         }
         return table.Scope == "task" ?
-            sql + "JOIN `PTask` p ON p.`id`=t.`ptask_id` WHERE p.`company_id`=@company" :
+            sql + (primaryOrder.Contains(table.Id)?"STRAIGHT_JOIN ":"JOIN ") + "`PTask` p ON p.`id`=t.`ptask_id` WHERE p.`company_id`=@company" :
             sql + $"WHERE t.{Q(table.Scope)}=@company";
     }
 
@@ -177,7 +180,17 @@ public sealed class NandaSnapshot : ISnapshot
                     throw new InvalidDataException("G1.Schema."+table.Name);
             }
             if (table.Fields.Any(f=>!expected.ContainsKey(f))) throw new InvalidDataException("G1.Schema");
-            await CheckPlan(table,ct);
+            try { await CheckPlan(table,ct); }
+            catch(InvalidDataException e) when(e.Message=="G1.PlanBudget."+table.Name &&
+                table.Name is "StockDetail" or "CodeRelation" or "SheetDetail" or "SailsScanLog")
+            {
+                // A secondary range can require a full filesort. Retry only on a validated id PK,
+                // rerunning every EXPLAIN under the same budgets before count or data access.
+                part=0;
+                primaryOrder.Add(table.Id);
+                await CheckPlan(table,ct);
+                Plans[table.Name]+=" forced=PRIMARY";
+            }
         }
         var types = table.Fields.ToDictionary(f => f, f => columns.Single(x => x.Name == f).Type);
         if (columns.Single(x => x.Key == "PRI").Name != table.Pk || !types[table.Pk].StartsWith("int(", StringComparison.Ordinal)
@@ -196,12 +209,18 @@ public sealed class NandaSnapshot : ISnapshot
         }
         part=0;
         var outside=range!=null && range.Table==table.Name ? range.Before.Length+range.After.Length : 0;
-        return (Digests.Hash(JsonSerializer.Serialize(columns)), checked(total+outside));
+        var digest=Digests.Hash(JsonSerializer.Serialize(columns));
+        var countRows=checked(total+outside);
+        if(table.Columns!=null) Checks.Add(new(table.Id,digest,countRows,Plans[table.Name]));
+        return (digest,countRows);
     }
 
-    public string Configuration(ObjectProfile table)
+    public string Configuration(ObjectProfile table) => Configuration(source,table,schemas[table.Name]);
+
+    // Center builds the ODS validation contract itself. No SQL or JSON schema from a peer.
+    public static string Configuration(SourceProfile source,ObjectProfile table,Dictionary<string,string>? types=null)
     {
-        var types = schemas[table.Name];
+        types ??= table.Fields.ToDictionary(f=>f,f=>table.Columns![f][0]);
         var properties = types.ToDictionary(x => x.Key, x =>
         {
             var kind = x.Value.Contains("int(") ? "integer" : "string";

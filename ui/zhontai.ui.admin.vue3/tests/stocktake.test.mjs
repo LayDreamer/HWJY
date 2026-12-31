@@ -20,7 +20,10 @@ const session = load(readFileSync(new URL('session.ts', pageRoot), 'utf8'))
 // Only the network boundary is stubbed in browser-state tests. No changes to production DI or transport.
 const success = (data) => ({ success: true, data })
 test('A05 rejects stale evidence and failed upstream checks without replaying authorization', async () => {
-  for (const [status, code] of [[409, 'ST.Authority'], [503, 'ST.Upstream']]) {
+  for (const [status, code] of [
+    [409, 'ST.Authority'],
+    [503, 'ST.Upstream'],
+  ]) {
     await assert.rejects(
       session.unwrap(Promise.reject({ response: { status, data: { code, traceId: 'lab-17' } } })),
       (e) => e.invalidate && !e.uncertain && e.message.includes(code) && e.message.includes('lab-17')
@@ -243,4 +246,13 @@ test('A05 one-page report refuses changed versions, order and total, and exclude
   assert.throws(() => model.differenceReport(page, { ...page, total: 2 }))
   assert.throws(() => model.differenceReport(page, { ...page, items: [{ ...row, version: 2 }] }))
   assert.throws(() => model.differenceReport(page, { ...page, items: [{ ...row, id: 'unknown' }] }))
+})
+
+test('channel count import keeps leading zeros and rejects malformed batches atomically', () => {
+  const header = '方式,样本码,数量,单位\n'
+  const line = 'code,BOT-01,1,瓶'
+  assert.equal(model.parseBatch(header + line)[0].code, 'BOT-01')
+  for (const rows of [line + '\n' + line, 'batch,,1,吨', 'batch,,,瓶', 'code,BOT-01 ,1,瓶', 'code,BOT-01,2,瓶', Array(201).fill(line).join('\n')])
+    assert.throws(() => model.parseBatch(header + rows))
+  assert.equal(model.parseBatch(header + line).length, 1)
 })

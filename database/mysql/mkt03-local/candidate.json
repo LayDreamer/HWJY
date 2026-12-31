@@ -1,0 +1,12 @@
+{
+  "version": "20261231.703",
+  "database": "admincore_host",
+  "requires": [
+    "20261231.701"
+  ],
+  "profile": "HWJY_MKT03=trial-v1",
+  "path": "mysql/mkt03-local/up.sql",
+  "checksum": "4358c94371609f532442adf9a324f5d277106bebc57c20d975a627e406314831",
+  "rollbackPath": "mysql/mkt03-local/down.sql",
+  "rollbackChecksum": "ad931b526dd872343e22ac45be2569249b1a58c9d82479f45861ef974f114019"
+}

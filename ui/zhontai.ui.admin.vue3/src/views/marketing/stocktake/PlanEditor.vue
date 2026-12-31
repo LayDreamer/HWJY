@@ -11,6 +11,10 @@
           <el-option v-for="(title, key) in categories" :key="key" :label="title" :value="key" />
         </el-select>
       </el-form-item>
+      <template v-if="plan.category === 'channel1'">
+        <el-form-item label="总经销商"><el-input v-model="plan.dealer" placeholder="绑定总经销商编码" /></el-form-item>
+        <el-form-item label="指定门店"><el-input v-model="plan.shop" placeholder="绑定门店编码" /></el-form-item>
+      </template>
       <el-form-item label="盘点期间" required>
         <el-date-picker v-model="plan.period" type="month" value-format="YYYY-MM" :clearable="false" aria-label="盘点期间" @change="syncCutoff" />
       </el-form-item>

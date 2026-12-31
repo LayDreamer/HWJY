@@ -1,0 +1,15 @@
+{
+  "version": "PLATFORM-02",
+  "requires": "LINK-03",
+  "database": "admincore_host",
+  "steps": [
+    {
+      "path": "database/mysql/platform02/menu.sql",
+      "sha256": "3ea57ecc0a2d6326dc658f8bee7768019e86a7e3d2e7a7ed7a4edb9b79462743"
+    },
+    {
+      "path": "database/mysql/platform02/menu.down.sql",
+      "sha256": "8f617c1038c81d5ff03d057121bffce1cfbf432d5ad21b1a2f361782b1979ecf"
+    }
+  ]
+}

@@ -2,7 +2,13 @@ namespace HWJY.Marketing.Stocktake;
 
 // Isolated v1. Stable references, quantities in base units unless a line carries its own unit.
 public record Plan(string Cycle, string Category, string Period, string ScopeVersion, string Warehouse, string Bin,
-    string ProductCode, string BatchId, string Cutoff, string EvidenceRef);
+    string ProductCode, string BatchId, string Cutoff, string EvidenceRef)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Dealer {get; init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Shop {get; init;}
+}
 public record CreateInput(string ExpectedOrgId, Plan Plan);
 public record CountLine(string Mode, [property: System.Text.Json.Serialization.JsonRequired] int Quantity, string Unit, string? Code = null);
 public record ReportInput(string ExpectedOrgId, string Id, int Version, CountLine[] Lines, string EvidenceRef,

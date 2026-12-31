@@ -19,7 +19,7 @@ public static partial class DesignLab
         && Environment.GetEnvironmentVariable("HWJY_FORMAL_PROFILE") == null;
 }
 
-internal sealed partial class DesignStore(MySqlTransaction tx, long actor, long org)
+internal sealed partial class DesignStore(MySqlTransaction tx, long actor, long org, HWJY.Marketing.Engagement.OrderTerms? terms=null)
 {
     const string Rules = "M02.lab.1";
     const string Path = "/api/admin/campaign-design/";

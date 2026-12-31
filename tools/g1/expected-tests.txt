@@ -37,3 +37,5 @@ ZhonTai.Admin.Tests.G1.LabTests.T47_MainCommitThenLostAckOnlyReconciles
 ZhonTai.Admin.Tests.G1.LabTests.T48_OldMappingCannotOverrideNewReplay
 ZhonTai.Admin.Tests.G1.LabTests.T49_ExpiredWorkAndMainLeaseAreFenced
 ZhonTai.Admin.Tests.G1.LabTests.T59_ProveEndpointAndAccountBeforeUse
+ZhonTai.Admin.Tests.G1.ProbeTests.ChallengeIsOneUseAndBoundToPeerJobClaimPolicyVersionAndLifetime
+ZhonTai.Admin.Tests.G1.ProbeTests.RejectMissingChangedExtraAndOverBudgetObjects

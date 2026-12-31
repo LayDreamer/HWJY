@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><AssemblyName>HWJY.Collector.Collect02.Tests</AssemblyName><RootNamespace>Lab</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../../database/mysql/g1-local/001.main.sql" CopyToOutputDirectory="PreserveNewest" TargetPath="sql/001.main.sql"/>
+    <ProjectReference Include="../HWJY.Collector.Segmented/HWJY.Collector.Segmented.csproj" />
+    <ProjectReference Include="../HWJY.Collector.Ets/HWJY.Collector.Ets.csproj" />
+    <ProjectReference Include="../HWJY.Collector.Eas/HWJY.Collector.Eas.csproj" />
+    <ProjectReference Include="../HWJY.Collector.Nc/HWJY.Collector.Nc.csproj" />
+    <ProjectReference Include="../HWJY.Collector.Oa/HWJY.Collector.Oa.csproj" />
+    <ProjectReference Include="../../modules/company/HWJY.Data/HWJY.Data.csproj" />
+    <ProjectReference Include="../../modules/company/HWJY.Marketing/HWJY.Marketing.csproj" />
+    <None Include="../../../database/mysql/integration01/adoption.sql" CopyToOutputDirectory="PreserveNewest" TargetPath="sql/adoption.sql"/>
+    <Compile Include="../../../tools/Nanda.Segments/Lab/Fixture.cs" Link="Fixture.cs" />
+    <EmbeddedResource Include="../../../tools/Nanda.Segments/Lab/candidate.sql" LogicalName="Lab.candidate.sql"/>
+    <EmbeddedResource Include="../../../database/mysql/g1-local/history.sql" LogicalName="Lab.history.sql"/>
+    <None Include="../../../database/mysql/collect02/*.sql;../../../database/mysql/g1-local/001.ods.sql;../../../database/mysql/g1-local/004.main.sql;../../../database/mysql/g1-local/005.ods.sql;../../../database/mysql/g1-local/007.*.sql;../../../database/mysql/data01/candidate.sql" CopyToOutputDirectory="PreserveNewest" TargetPath="sql/%(Filename)%(Extension)"/>
+  </ItemGroup>
+</Project>
