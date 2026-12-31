@@ -113,9 +113,23 @@ jobs:
       - name: 'Verified source tree: ${{ steps.proof.outputs.tree }}'
         if: steps.plan.outputs.mode == 'full' && steps.proof.outputs.tree != ''
         run: Write-Output 'Full verification and dependency audit completed for this clean checkout tree.'
-      - name: Stop isolated Windows MySQL
+      - name: Verify isolated Windows MySQL shutdown
         if: always() && (steps.plan.outputs.mode == 'full' || steps.plan.outputs.mode == 'backend')
-        run: ./tools/ci-mysql.ps1 -Action Stop -WorkingDirectory (Join-Path $env:RUNNER_TEMP 'admincore-ci-mysql')
+        run: |
+          # The acceptance runner owns the live shutdown credentials. It retires
+          # process.json only after a drained, zero-exit shutdown in its finally block.
+          $root = Join-Path $env:RUNNER_TEMP 'admincore-ci-mysql'
+          if (Test-Path -LiteralPath "$root/process.json") { throw 'Active MySQL ownership record remains.' }
+          $state = Get-Content -LiteralPath "$root/process.stopped.json" -Raw -ErrorAction Stop | ConvertFrom-Json
+          if ($state.port -ne 33306 -or $state.processId -le 0 -or
+              [guid]$state.serverUuid -eq [guid]::Empty -or
+              [IO.Path]::GetFullPath($state.dataDirectory) -ne [IO.Path]::GetFullPath("$root/data")) {
+            throw 'Invalid MySQL shutdown record.'
+          }
+          if (33306 -in [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port) {
+            throw 'Acceptance MySQL port is still in use.'
+          }
+          Write-Host 'Verified retired ownership record and released MySQL port.'
       - name: Summarize executed checks
         if: always()
         env:
