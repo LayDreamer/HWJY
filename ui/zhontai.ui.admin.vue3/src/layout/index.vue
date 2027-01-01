@@ -1,13 +1,17 @@
 <template>
-  <component :is="layouts[themeConfig.layout]" />
+  <component class="hw-shell" :is="layouts[themeConfig.layout]" />
 </template>
 
 <script setup lang="ts" name="layout">
 import { useThemeConfig } from '/@/stores/themeConfig'
+import '/@/theme/hanwu.scss'
+import { provideProfile } from './workspace'
+import { applyHanwuDefaults } from '/@/theme/hanwu'
 import { Local } from '/@/utils/storage'
 import mittBus from '/@/utils/mitt'
 
 // 引入组件
+provideProfile()
 const layouts: any = {
   defaults: defineAsyncComponent(() => import('/@/layout/main/defaults.vue')),
   classic: defineAsyncComponent(() => import('/@/layout/main/classic.vue')),
@@ -18,6 +22,7 @@ const layouts: any = {
 // 定义变量内容
 const storesThemeConfig = useThemeConfig()
 const { themeConfig } = storeToRefs(storesThemeConfig)
+applyHanwuDefaults(themeConfig.value, Local.get('themeConfig'))
 
 // 窗口大小改变时(适配移动端)
 const onLayoutResize = () => {

@@ -1,16 +1,29 @@
 <template>
   <div v-if="isShowBreadcrumb" class="layout-navbars-breadcrumb">
-    <SvgIcon class="layout-navbars-breadcrumb-icon" :name="getIconName" :size="16" @click="onThemeConfigChange" />
+    <SvgIcon
+      class="layout-navbars-breadcrumb-icon"
+      role="button"
+      tabindex="0"
+      :aria-label="themeConfig.isCollapse ? '展开导航' : '收起导航'"
+      @keydown.enter="onThemeConfigChange"
+      @keydown.space.prevent="onThemeConfigChange"
+      :name="getIconName"
+      :size="16"
+      @click="onThemeConfigChange"
+    />
     <el-breadcrumb class="layout-navbars-breadcrumb-hide">
       <transition-group name="breadcrumb">
         <el-breadcrumb-item v-for="(v, k) in state.breadcrumbList" :key="v.path">
           <span v-if="k === state.breadcrumbList.length - 1" class="layout-navbars-breadcrumb-span">
-            <SvgIcon :name="v.meta.icon" class="layout-navbars-breadcrumb-iconfont" v-if="themeConfig.isBreadcrumbIcon" />
-            <div v-if="v.meta.title">{{ $t(v.meta.title) }}</div>
+            <SvgIcon :name="v.meta.icon" class="layout-navbars-breadcrumb-iconfont" v-if="themeConfig.isBreadcrumbIcon && v.meta.icon" />
+            <div v-if="v.meta.title">{{ $t(menuTitle(v)) }}</div>
             <div v-else>{{ v.meta.tagsViewName }}</div>
           </span>
+          <span v-else-if="!v.redirect">{{ $t(menuTitle(v)) }}</span>
           <a v-else @click.prevent="onBreadcrumbClick(v)">
-            <SvgIcon :name="v.meta.icon" class="layout-navbars-breadcrumb-iconfont" v-if="themeConfig.isBreadcrumbIcon" />{{ $t(v.meta.title) }}
+            <SvgIcon :name="v.meta.icon" class="layout-navbars-breadcrumb-iconfont" v-if="themeConfig.isBreadcrumbIcon && v.meta.icon" />{{
+              $t(menuTitle(v))
+            }}
           </a>
         </el-breadcrumb-item>
       </transition-group>
@@ -19,6 +32,7 @@
 </template>
 
 <script setup lang="ts" name="layoutBreadcrumb">
+import { menuTitle, navigation } from '../../navigation'
 import { Local } from '/@/utils/storage'
 import other from '/@/utils/other'
 import { useThemeConfig } from '/@/stores/themeConfig'
@@ -119,6 +133,14 @@ const initRouteSplit = (toRoute: RouteLocationNormalized) => {
   state.routeSplit.shift()
   state.routeSplitFirst = `/${state.routeSplit[0]}`
   state.routeSplitIndex = 1
+  const page = navigation(routesList.value).pages.find((p) => p.path === toRoute.path)
+  if (page) {
+    state.breadcrumbList = [
+      { path: 'domain', meta: { title: page.domain }, children: [] },
+      { path: page.path, meta: { title: page.title }, children: [] },
+    ]
+    return
+  }
   getBreadcrumbList(routesList.value, toRoute.path)
   if (toRoute.name === 'home' || (toRoute.name === 'notFound' && state.breadcrumbList.length > 1)) state.breadcrumbList.shift()
   if (state.breadcrumbList.length > 0)
@@ -155,10 +177,13 @@ watch(
 <style scoped lang="scss">
 .layout-navbars-breadcrumb {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
   height: inherit;
   display: flex;
   align-items: center;
   .layout-navbars-breadcrumb-icon {
+    flex: none;
     cursor: pointer;
     font-size: 18px;
     color: var(--next-bg-topBarColor);
@@ -168,6 +193,11 @@ watch(
     &:hover {
       opacity: 1;
     }
+  }
+  .layout-navbars-breadcrumb-hide {
+    overflow: hidden;
+    max-height: 20px;
+    line-height: 20px;
   }
   .layout-navbars-breadcrumb-span {
     display: flex;

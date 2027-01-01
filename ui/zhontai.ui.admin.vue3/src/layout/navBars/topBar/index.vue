@@ -8,6 +8,7 @@
 </template>
 
 <script setup lang="ts" name="layoutBreadcrumbIndex">
+import { navigation, branchFor } from '../../navigation'
 import { useRoutesList } from '/@/stores/routesList'
 import { useThemeConfig } from '/@/stores/themeConfig'
 import mittBus from '/@/utils/mitt'
@@ -44,58 +45,23 @@ const isLayoutTransverse = computed(() => {
   let { layout, isClassicSplitMenu } = themeConfig.value
   return layout === 'transverse' || (isClassicSplitMenu && layout === 'classic')
 })
-// 设置/过滤路由（非静态路由/是否显示在菜单中）
 const setFilterRoutes = () => {
-  let { layout, isClassicSplitMenu } = themeConfig.value
-  if (layout === 'classic' && isClassicSplitMenu) {
-    state.menuList = delClassicChildren(filterRoutesFun(routesList.value))
-    const resData = setSendClassicChildren(route.path)
-    mittBus.emit('setSendClassicChildren', resData)
-  } else {
-    state.menuList = filterRoutesFun(routesList.value)
+  const tree = navigation(routesList.value).tree as RouteItems
+  state.menuList = tree
+  if (themeConfig.value.layout === 'classic' && themeConfig.value.isClassicSplitMenu) {
+    const item = branchFor(tree, route.path)
+    mittBus.emit('setSendClassicChildren', { item, children: item?.children || [] })
   }
 }
-// 设置了分割菜单时，删除底下 children
-const delClassicChildren = <T extends ChilType>(arr: T[]): T[] => {
-  arr.map((v: T) => {
-    if (v.children) delete v.children
-  })
-  return arr
-}
-// 路由过滤递归函数
-const filterRoutesFun = <T extends RouteItem>(arr: T[]): T[] => {
-  return arr
-    .filter((item: T) => !item.meta?.isHide)
-    .map((item: T) => {
-      item = Object.assign({}, item)
-      if (item.children) item.children = filterRoutesFun(item.children)
-      return item
-    })
-}
-// 传送当前子级数据到菜单中
-const setSendClassicChildren = (path: string) => {
-  const currentPathSplit = path.split('/')
-  let currentData: MittMenu = { children: [] }
-  filterRoutesFun(routesList.value).map((v: RouteItem, k: number) => {
-    if (v.path === `/${currentPathSplit[1]}`) {
-      v['k'] = k
-      currentData['item'] = { ...v }
-      currentData['children'] = [{ ...v }]
-      if (v.children) currentData['children'] = v.children
-    }
-  })
-  return currentData
-}
+watch(routesList, setFilterRoutes)
 // 页面加载时
 onMounted(() => {
   setFilterRoutes()
-  mittBus.on('getBreadcrumbIndexSetFilterRoutes', () => {
-    setFilterRoutes()
-  })
+  mittBus.on('getBreadcrumbIndexSetFilterRoutes', setFilterRoutes)
 })
 // 页面卸载时
 onUnmounted(() => {
-  mittBus.off('getBreadcrumbIndexSetFilterRoutes', () => {})
+  mittBus.off('getBreadcrumbIndexSetFilterRoutes', setFilterRoutes)
 })
 </script>
 

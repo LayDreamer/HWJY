@@ -52,6 +52,7 @@ import { ElMessage } from 'element-plus'
 import { useTagsViewRoutes } from '/@/stores/tagsViewRoutes'
 import { useThemeConfig } from '/@/stores/themeConfig'
 import { useKeepALiveNames } from '/@/stores/keepAliveNames'
+import { useUserInfo } from '/@/stores/userInfo'
 import { Session } from '/@/utils/storage'
 import { isObjectValueEqual } from '/@/utils/arrayOperation'
 import other from '/@/utils/other'
@@ -94,7 +95,7 @@ const getThemeConfig = computed(() => {
 // 设置 自定义 tagsView 名称、 自定义 tagsView 名称国际化
 const setTagsViewNameI18n = computed(() => {
   return (v: RouteItem) => {
-    return other.setTagsViewNameI18n(v)
+    return v.path === '/platform/workbench' ? '工作首页' : other.setTagsViewNameI18n(v)
   }
 })
 // 设置 tagsView 高亮
@@ -112,7 +113,9 @@ const isActive = (v: RouteItem) => {
   }
 }
 // 存储 tagsViewList 到浏览器临时缓存中，页面刷新时，保留记录
+const userStore = useUserInfo()
 const addBrowserSetSession = (tagsViewList: Array<object>) => {
+  Session.set('hw-tabs-owner', userStore.getTokenInfo()?.loginBatch || '')
   Session.set('tagsViewList', tagsViewList)
 }
 // 获取 pinia 中的 tagsViewRoutes 列表
@@ -125,8 +128,11 @@ const getTagsViewRoutes = async () => {
 }
 // pinia 中获取路由信息：如果是设置了固定的（isAffix），进行初始化显示
 const initTagsView = async () => {
-  if (Session.get('tagsViewList') && getThemeConfig.value.isCacheTagsView) {
-    state.tagsViewList = await Session.get('tagsViewList')
+  if (Session.get('tagsViewList') && getThemeConfig.value.isCacheTagsView && Session.get('hw-tabs-owner') === userStore.getTokenInfo()?.loginBatch) {
+    const cached: RouteItem[] = Session.get('tagsViewList')
+    state.tagsViewList = cached.filter((tab) => state.tagsViewRoutesList.some((item) => item.path === tab.path && item.name === tab.name))
+    addBrowserSetSession(state.tagsViewList)
+    await addTagsView(route.path, <RouteToFrom>route)
   } else {
     await state.tagsViewRoutesList.map((v: RouteItem) => {
       if (v.meta?.isAffix && !v.meta.isHide) {
@@ -589,7 +595,7 @@ onBeforeRouteUpdate(async (to) => {
 watch(
   () => tagsViewRoutes.value,
   (val) => {
-    if (val.length === state.tagsViewRoutesList.length) {
+    if (val === state.tagsViewRoutesList) {
       tagsViewmoveToCurrentTag()
       return false
     }

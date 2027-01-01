@@ -1,13 +1,17 @@
 <template>
   <div v-show="!isTagsViewCurrenFull" class="layout-columns-aside my-flex-column">
     <div v-if="setShowLogo" class="layout-logo">
-      <img :src="logoMini" class="layout-logo-medium-img" />
+      <strong style="color: var(--next-bg-columnsMenuBarColor)">汉武</strong>
     </div>
     <el-scrollbar class="my-flex-fill">
       <ul @mouseleave="onColumnsAsideMenuMouseleave()">
         <li
           v-for="(v, k) in state.columnsAsideList"
-          :key="k"
+          :key="v.path"
+          tabindex="0"
+          role="button"
+          :title="$t(v.meta.title)"
+          @keydown.enter="onColumnsAsideMenuClick(v)"
           @click="onColumnsAsideMenuClick(v)"
           @mouseenter="onColumnsAsideMenuMouseenter(v, k)"
           :ref="
@@ -44,9 +48,7 @@ import { useRoutesList } from '/@/stores/routesList'
 import { useThemeConfig } from '/@/stores/themeConfig'
 import { useTagsViewRoutes } from '/@/stores/tagsViewRoutes'
 import mittBus from '/@/utils/mitt'
-import logoMini from '/@/assets/logo-mini.svg'
-import { treeToList, listToTree, filterList } from '/@/utils/tree'
-import { cloneDeep } from 'lodash-es'
+import { navigation, branchFor } from '../navigation'
 import { RouteRecordRaw } from 'vue-router'
 
 // 定义变量内容
@@ -78,7 +80,7 @@ const setShowLogo = computed(() => {
 
 // 设置菜单高亮位置移动
 const setColumnsAsideMove = (k: number) => {
-  if (k === undefined) return false
+  if (k === undefined || !columnsAsideActiveRef.value || !columnsAsideOffsetTopRefs.value[k]) return false
   state.liIndex = k
   columnsAsideActiveRef.value!.style.top = `${columnsAsideOffsetTopRefs.value[k].offsetTop + state.difference}px`
 }
@@ -132,7 +134,7 @@ const onColumnsAsideDown = (k: number) => {
 }
 // 设置/过滤路由（非静态路由/是否显示在菜单中）
 const setFilterRoutes = () => {
-  state.columnsAsideList = filterRoutesFun(routesList.value)
+  state.columnsAsideList = navigation(routesList.value).tree as RouteItems
   const resData: MittMenu = setSendChildren(route.path)
   if (Object.keys(resData).length <= 0) return false
   onColumnsAsideDown(resData.item?.k)
@@ -144,77 +146,21 @@ const setFilterRoutes = () => {
   } else {
     themeConfig.value.isCollapse = false
     setTimeout(() => {
-      mittBus.emit('setSendColumnsChildren', resData)
+      mittBus.emit('setSendColumnsChildren', setSendChildren(route.path))
     }, 300)
   }
 }
 // 传送当前子级数据到菜单中
 const setSendChildren = (path: string) => {
-  const currentPathSplit = path.split('/')
-  let rootPath = `/${currentPathSplit[1]}`
-  //判断是否能够找到根节点
-  if (!state.columnsAsideList.find((v) => v.path === rootPath)) {
-    //不存在则使用顶级的分类
-    let routeTree = listToTree(
-      filterList(treeToList(cloneDeep(state.columnsAsideList)), path, {
-        filterWhere: (item: any, filterword: string) => {
-          return item.path?.toLocaleLowerCase() === filterword
-        },
-      })
-    )
-
-    //找到根节点则使用根节点
-    if (routeTree.length > 0 && routeTree[0]?.path) {
-      rootPath = routeTree[0].path
-    }
-  }
-  let currentData: MittMenu = { children: [] }
-  state.columnsAsideList.map((v: RouteItem, k: number) => {
-    if (v.path === rootPath) {
-      v['k'] = k
-      currentData['item'] = { ...v }
-      currentData['children'] = [{ ...v }]
-      if (v.children) currentData['children'] = v.children
-    }
-  })
-  return currentData
+  const item = branchFor(state.columnsAsideList, path)
+  if (!item) return { children: [] }
+  return { item: { ...item, k: state.columnsAsideList.indexOf(item) }, children: item.children }
 }
-// 路由过滤递归函数
-const filterRoutesFun = <T extends RouteItem>(arr: T[]): T[] => {
-  return arr
-    .filter((item: T) => !item.meta?.isHide)
-    .map((item: T) => {
-      item = Object.assign({}, item)
-      if (item.children) item.children = filterRoutesFun(item.children)
-      return item
-    })
-}
-// tagsView 点击时，根据路由查找下标 columnsAsideList，实现左侧菜单高亮
 const setColumnsMenuHighlight = (path: string) => {
-  state.routeSplit = path.split('/')
-  state.routeSplit.shift()
-  const routeFirst = `/${state.routeSplit[0]}`
-  let currentSplitRoute = state.columnsAsideList.find((v: RouteItem) => v.path === routeFirst)
-  if (!currentSplitRoute) {
-    let routeTree = listToTree(
-      filterList(treeToList(cloneDeep(state.columnsAsideList)), path, {
-        filterWhere: (item: any, filterword: string) => {
-          return item.path?.toLocaleLowerCase() === filterword
-        },
-      })
-    )
-
-    if (routeTree.length > 0 && routeTree[0]?.path) {
-      const rootPath = routeTree[0].path
-      currentSplitRoute = state.columnsAsideList.find((v: RouteItem) => v.path === rootPath)
-    }
-  }
-  if (!currentSplitRoute) return false
-  // 延迟拿值，防止取不到
-  setTimeout(() => {
-    onColumnsAsideDown(currentSplitRoute.k)
-  }, 0)
+  const item = branchFor(state.columnsAsideList, path)
+  if (item) onColumnsAsideDown(state.columnsAsideList.indexOf(item))
 }
+watch(routesList, setFilterRoutes)
 // 页面加载时
 onMounted(() => {
   setFilterRoutes()

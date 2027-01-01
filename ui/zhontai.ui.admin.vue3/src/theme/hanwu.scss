@@ -1,0 +1,64 @@
+// Opt-in tokens. Element Plus and the saved palette remain the source for interactive colours.
+.hw-shell,
+.hw-page,
+.hw-login {
+  --hw-brand: #b4232c;
+  --hw-primary: var(--el-color-primary);
+  --hw-soft: var(--el-color-primary-light-9);
+  --hw-ok: var(--el-color-success);
+  --hw-warning: var(--el-color-warning);
+  --hw-error: var(--el-color-danger);
+  --hw-info: #2563c5;
+  --hw-bg: #f4f5f8;
+  --hw-panel: var(--el-bg-color);
+  --hw-line: #e2e6ee;
+  --hw-ink: #202638;
+  --hw-muted: #56637c;
+  --hw-size: 14px;
+  --hw-caption: 12px;
+  --hw-heading: 22px;
+  --hw-weight: 600;
+  --hw-leading: 1.55;
+  --hw-gap: 14px;
+  --hw-padding: clamp(16px, 1.65vw, 32px);
+  --hw-radius: 10px;
+  --hw-shadow: 0 8px 32px #34232a12;
+  --hw-row: 44px;
+  --hw-field: 36px;
+  --hw-button: 36px;
+  --hw-dialog: min(640px, 94vw);
+  --hw-overlay: var(--el-overlay-color-lighter);
+  --hw-layer: var(--el-index-top);
+}
+.dark .hw-shell,
+.dark .hw-page,
+.dark .hw-login {
+  --hw-ink: var(--el-text-color-primary);
+  --hw-muted: var(--el-text-color-regular);
+  --hw-bg: var(--el-bg-color-page);
+  --hw-line: var(--el-border-color);
+  --hw-primary: color-mix(in srgb, var(--el-color-primary) 48%, white);
+  --hw-soft: var(--el-fill-color);
+}
+.hw-shell {
+  --next-bg-main-color: var(--hw-bg);
+}
+.hw-shell .layout-container-view,
+.hw-shell .layout-main,
+.hw-shell .layout-parent {
+  min-width: 0;
+}
+.hw-shell .layout-header :focus-visible,
+.hw-shell .layout-aside :focus-visible,
+.hw-page :focus-visible,
+.hw-login :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .hw-page,
+  .hw-login {
+    --hw-field: 44px;
+    --hw-button: 44px;
+  }
+}

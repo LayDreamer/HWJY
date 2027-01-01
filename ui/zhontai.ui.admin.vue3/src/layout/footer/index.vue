@@ -1,14 +1,14 @@
 <template>
   <div class="layout-footer pb15">
     <div class="layout-footer-warp">
-      <div>{{ t('后台管理系统') }}</div>
+      <div>汉武数智运营平台 · {{ environment }}</div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts" name="layoutFooter">
 // 此处需有内容（注释也得），否则缓存将失败
-import { t } from '/@/i18n'
+import { environment } from '../workspace'
 </script>
 
 <style scoped lang="scss">

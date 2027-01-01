@@ -1,0 +1,12 @@
+{
+  "check": "nd-product/20261231.952.check.sql",
+  "checksumCheck": "ca2f92cfeba529706cc6680869623c98c82b1964a7c68510d6c0849228764101",
+  "rollbackChecksum": "9e24f28ee5c7b1ec9544a96daffb0146ce475c9c12605e23490c72bcbb33c3e8",
+  "rollbackPath": "nd-product/20261231.952.down.sql",
+  "version": "20261231.952",
+  "checksum": "87255c123d897e1943a52aa5e44ff82b24be1bd7b7d2e96ebe7fc28ad593b092",
+  "path": "nd-product/20261231.952.up.sql",
+  "dependsOn": [
+    "20261231.951"
+  ]
+}

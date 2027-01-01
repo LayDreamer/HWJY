@@ -41,7 +41,15 @@
         </el-link>
       </div>
     </div>
-    <div v-if="showReg && !(state.isScan || state.isChangePassword)" class="login-content-main-switch" @click="onReg">
+    <div
+      v-if="showReg && !(state.isScan || state.isChangePassword)"
+      class="login-content-main-switch"
+      role="button"
+      tabindex="0"
+      @keydown.enter="onReg"
+      @keydown.space.prevent="onReg"
+      @click="onReg"
+    >
       <span>{{ state.isReg ? t('登录') : t('注册') }}</span>
       <div class="login-content-main-switch-delta"></div>
     </div>

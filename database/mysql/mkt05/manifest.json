@@ -1,0 +1,13 @@
+{
+  "version": "20261231.705",
+  "profile": "isolated-campaign",
+  "database": "admincore_host",
+  "dependsOn": [
+    "20261229.301"
+  ],
+  "files": {
+    "20261231.705.down.sql": "7909ca5c49c0e4f7cef897876bdb06aee4f4431e2d980f11b7564c28d10b5087",
+    "20261231.705.up.sql": "b7745b860c28e4b7326b5e76acba85a80bd245971942503f2b3dea66141d737e",
+    "menu.sql": "7f723e7c028a2c44c2aef3ddf7c54aa87bc0d452d2b15883e9f1e96df63dd2a6"
+  }
+}

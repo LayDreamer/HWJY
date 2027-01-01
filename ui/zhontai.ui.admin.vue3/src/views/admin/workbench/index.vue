@@ -1,116 +1,237 @@
 <template>
-  <div class="home-container layout-pd">
-    <el-card shadow="never">
-      <template #header>
-        <div class="heading">
-          <strong>{{ demo ? '汉武数智运营平台 · 本地模拟环境' : t('后台管理系统') }}</strong>
-          <el-input v-if="pages.length" v-model.trim="query" clearable placeholder="搜索已授权功能" aria-label="搜索已授权功能" />
-        </div>
-      </template>
-      <p v-if="!pages.length" class="home-welcome">{{ t('请从左侧菜单选择功能') }}</p>
-      <template v-else>
-        <section v-for="group in groups" :key="group.label">
-          <h3>{{ group.label }}</h3>
-          <div class="links">
-            <router-link v-for="page in group.items" :key="page.path" :to="page.path">
-              <span>{{ page.title }}</span
-              ><span aria-hidden="true">→</span>
-            </router-link>
+  <WorkspacePage class="home-container" title="我的工作" source="当前账号授权菜单">
+    <template #identity
+      ><span class="identity"
+        >{{ user }}<template v-if="context"> / {{ context }}</template></span
+      ></template
+    >
+    <template #actions>
+      <el-input
+        v-model="query"
+        prefix-icon="ele-Search"
+        clearable
+        placeholder="搜索已授权功能"
+        aria-label="搜索已授权功能"
+        @keydown.enter.prevent="goFirst"
+      />
+    </template>
+    <OverviewStrip caption="汉武酒业" :title="position || '工作首页'" :items="metrics"
+      ><small>{{ environment }}</small></OverviewStrip
+    >
+    <div class="quick-title">
+      <h2>常用事项</h2>
+      <span>{{ date }}</span>
+    </div>
+    <div v-if="quick.length" class="quick">
+      <router-link v-for="item in quick" :key="item.path" :to="item.path"
+        ><i><SvgIcon :name="item.icon" :size="21" /></i>{{ t(item.title) }}</router-link
+      >
+    </div>
+    <div v-if="groups.length" class="index-grid">
+      <section v-for="group in groups" :key="group.label" class="group">
+        <h2>
+          {{ group.label }}<small>{{ group.items.length }} 项</small>
+        </h2>
+        <div class="links">
+          <div v-for="item in group.items" :key="item.path" class="entry">
+            <router-link :to="item.path" :title="[item.section, t(item.title)].filter(Boolean).join(' / ')">{{ t(item.title) }}</router-link>
+            <button
+              v-if="item.path !== route.path"
+              :aria-label="(pins.includes(item.path) ? '移出常用' : '加入常用') + t(item.title)"
+              :aria-pressed="pins.includes(item.path)"
+              :title="pins.includes(item.path) ? '移出常用' : '加入常用'"
+              @click="toggle(item.path)"
+            >
+              <el-icon><ele-StarFilled v-if="pins.includes(item.path)" /><ele-Star v-else /></el-icon>
+            </button>
           </div>
-        </section>
-        <el-empty v-if="!groups.length" description="未找到匹配的功能" />
-      </template>
-    </el-card>
-  </div>
+        </div>
+      </section>
+    </div>
+    <el-empty v-else :description="query ? '未找到匹配的功能' : '暂无可访问功能'" />
+  </WorkspacePage>
 </template>
 <script setup lang="ts" name="admin/workbench">
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import { t } from '/@/i18n'
-import { useRoutesList } from '/@/stores/routesList'
-
-interface Menu {
-  path: string
-  meta?: { title?: string; isDir?: boolean; isHide?: boolean; isLink?: string; isIframe?: boolean }
-  children?: Menu[]
-}
+import WorkspacePage from '/@/components/hanwu/WorkspacePage.vue'
+import OverviewStrip from '/@/components/hanwu/OverviewStrip.vue'
+import { domains, matching } from '/@/layout/navigation'
+import { environment, useWorkspace } from '/@/layout/workspace'
+import { useUserInfo } from '/@/stores/userInfo'
+import { Session } from '/@/utils/storage'
+const { pages, user, position, context } = useWorkspace()
 const route = useRoute()
-const store = useRoutesList()
+const router = useRouter()
+const store = useUserInfo()
 const query = ref('')
-// The authenticated menu is the only source of destinations. Exclude redirects,
-// hidden children, dynamic placeholders and external links.
-const pages = computed(() => {
-  const links = new Map<string, { path: string; title: string }>()
-  function collect(nodes: Menu[]) {
-    for (const item of nodes) {
-      const { path, meta } = item
-      if (!meta || meta.isHide || meta.isLink || meta.isIframe) continue
-      if (item.children) collect(item.children)
-      if (meta.isDir || !meta.title || !/^\/[a-z0-9][a-z0-9_/-]*$/i.test(path) || path === route.path) continue
-      links.set(path, { path, title: meta.title })
-    }
-  }
-  collect(store.routesList as unknown as Menu[])
-  return Array.from(links.values())
+const today = () => new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
+const date = ref(today())
+const timer = window.setInterval(() => {
+  date.value = today()
+}, 60000)
+onUnmounted(() => window.clearInterval(timer))
+const pins = ref<string[]>([])
+const key = computed(() => store.userInfos.token && store.getTokenInfo()?.loginBatch)
+watch(
+  key,
+  (batch) => {
+    const list = batch && Session.get('hw-favorites')
+    pins.value = list?.batch === batch && Array.isArray(list?.paths) ? list.paths : []
+    query.value = ''
+  },
+  { immediate: true }
+)
+function toggle(path: string) {
+  const kept = pins.value.filter((p) => p !== path && pages.value.some((item) => item.path === p))
+  pins.value = pins.value.includes(path) ? kept : [path, ...kept].slice(0, 6)
+  if (key.value) Session.set('hw-favorites', { batch: key.value, paths: pins.value })
+}
+const filtered = computed(() => matching(pages.value, query.value, t))
+const groups = computed(() =>
+  domains.map((label) => ({ label, items: filtered.value.filter((item) => item.domain === label) })).filter((g) => g.items.length)
+)
+const quick = computed(() => {
+  const list = filtered.value.filter((item) => item.path !== route.path)
+  const rank = (path: string) => (pins.value.includes(path) ? pins.value.indexOf(path) : 6)
+  return list.sort((a, b) => rank(a.path) - rank(b.path)).slice(0, 6)
 })
-const demo = computed(() => import.meta.env.VITE_HWJY_DEMO === 'synthetic-v1' && pages.value.some(x => x.path === '/g1/center'))
-const groups = computed(() => {
-  const result = [
-    ...(demo.value ? [
-      { label: '数据采集', items: pages.value.filter(x => x.path.startsWith('/g1/')) },
-      { label: '数据治理', items: pages.value.filter(x => x.path.startsWith('/data01/')) },
-      { label: '营销管理', items: pages.value.filter(x => x.path.startsWith('/marketing/')) },
-      { label: '公共服务', items: pages.value.filter(x => /^\/(public|g0)\//.test(x.path)) },
-    ] : [{ label: '业务办理', items: pages.value.filter((x) => /^\/(marketing|public|g1|g0|data01)\//.test(x.path)) }]),
-    { label: '平台管理', items: pages.value.filter((x) => !/^\/(marketing|public|g1|g0|data01)\//.test(x.path)) },
-  ]
-  return result
-    .map((g) => ({ ...g, items: g.items.filter((x) => x.title.toLowerCase().includes(query.value.toLowerCase())) }))
-    .filter((g) => g.items.length)
-})
+const metrics = computed(() => [
+  { label: '授权功能', value: pages.value.length, unit: '项' },
+  ...['我的待办', '经营预警中心', '消息中心'].map((label) => ({
+    label,
+    hint: pages.value.some((p) => p.title === label) ? '可从下方索引进入' : '暂未接入',
+  })),
+])
+function goFirst() {
+  if (filtered.value.length) router.push(filtered.value[0].path)
+}
 </script>
-<style scoped>
-.heading,
-.links a {
+<style scoped lang="scss">
+.identity,
+.quick-title span {
+  color: var(--hw-muted);
+}
+.home-container :deep(.actions .el-input) {
+  width: min(305px, 75vw);
+  --el-input-height: var(--hw-field);
+}
+.quick-title,
+h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
-.heading .el-input {
-  max-width: 260px;
+h2 {
+  font-size: 16px;
+  font-weight: var(--hw-weight);
 }
-section + section {
-  margin-top: 32px;
+.quick-title span,
+h2 small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--hw-muted);
 }
-h3 {
-  font-size: 15px;
-  margin-bottom: 14px;
-  color: var(--el-text-color-primary);
+h2 small {
+  background: var(--hw-bg);
+  padding: 1px 8px;
+  border-radius: 5px;
 }
+.quick,
+.index-grid,
 .links {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 12px;
 }
-.links a {
-  padding: 18px 16px;
-  border-radius: 6px;
-  color: var(--el-text-color-regular);
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
+.quick {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.quick a,
+.group {
+  background: var(--hw-panel);
+  border: 1px solid var(--hw-line);
+  border-radius: var(--hw-radius);
+}
+a {
+  color: inherit;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
-.links a:hover,
-.links a:focus-visible {
-  color: var(--el-color-primary);
-  border-color: currentColor;
+.quick a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 15px 8px;
+  text-align: center;
 }
-.links a span + span {
-  color: var(--el-color-primary);
+.quick i {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--hw-primary);
+  background: var(--hw-soft);
 }
-.home-welcome {
-  margin: 0;
-  color: var(--el-text-color-regular);
+.quick a:hover {
+  border-color: var(--hw-primary);
+  color: var(--hw-primary);
+}
+.index-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.group {
+  padding: 16px;
+}
+.links {
+  margin-top: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 7px;
+}
+.entry {
+  display: flex;
+  align-items: center;
+  background: var(--hw-bg);
+  border-radius: 6px;
+}
+.entry a {
+  padding: 10px 0 10px 12px;
+  flex: 1;
+}
+.entry:hover,
+.entry:focus-within,
+.entry:has(.router-link-exact-active) {
+  background: var(--hw-soft);
+  color: var(--hw-primary);
+}
+.entry button {
+  border: 0;
+  background: none;
+  color: var(--hw-muted);
+  width: 34px;
+  height: 40px;
+  flex: none;
+  cursor: pointer;
+}
+.entry button[aria-pressed='true'],
+.entry button:hover {
+  color: var(--hw-primary);
+}
+@media (max-width: 1170px) {
+  .index-grid {
+    grid-template-columns: 1fr;
+  }
+  .quick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

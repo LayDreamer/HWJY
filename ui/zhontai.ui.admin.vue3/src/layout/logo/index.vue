@@ -1,80 +1,50 @@
 <template>
-  <div class="layout-logo" v-if="setShowLogo" @click="onThemeConfigChange">
-    <img v-if="showLogoMini" :src="logoMini" class="layout-logo-medium-img" />
-    <span class="my-line-1">{{ t(themeConfig.globalTitle) }}</span>
-  </div>
-  <div class="layout-logo-size" v-else @click="onThemeConfigChange">
-    <img v-if="showLogoMini" :src="logoMini" class="layout-logo-size-img" />
-  </div>
+  <button
+    class="hw-logo"
+    type="button"
+    :class="{ mini }"
+    :aria-label="brand(themeConfig.globalTitle)"
+    :title="brand(themeConfig.globalTitle)"
+    @click="toggle"
+  >
+    {{ mini ? '汉武' : t(brand(themeConfig.globalTitle)) }}
+  </button>
 </template>
-
 <script setup lang="ts" name="layoutLogo">
 import { useThemeConfig } from '/@/stores/themeConfig'
-import logoMini from '/@/assets/logo-mini.svg'
+import { brand } from '../workspace'
 import { t } from '/@/i18n'
-
-// 定义变量内容
-const storesThemeConfig = useThemeConfig()
-const { themeConfig } = storeToRefs(storesThemeConfig)
-
-// 设置 logo 的显示。classic 经典布局默认显示 logo
-const setShowLogo = computed(() => {
-  let { isCollapse, layout } = themeConfig.value
-  return !isCollapse || layout === 'classic' || document.body.clientWidth < 1000
-})
-
-const showLogoMini = computed(() => {
-  let { layout } = themeConfig.value
-  return layout !== 'columns'
-})
-
-// logo 点击实现菜单展开/收起
-const onThemeConfigChange = () => {
-  if (themeConfig.value.layout === 'transverse') return false
-  themeConfig.value.isCollapse = !themeConfig.value.isCollapse
+const { themeConfig } = storeToRefs(useThemeConfig())
+const mini = computed(() => themeConfig.value.isCollapse && themeConfig.value.layout !== 'classic' && !themeConfig.value.isMobile)
+function toggle() {
+  if (themeConfig.value.layout !== 'transverse') themeConfig.value.isCollapse = !themeConfig.value.isCollapse
 }
 </script>
-
-<style scoped lang="scss">
-.layout-logo {
+<style scoped>
+.hw-logo {
+  flex: none;
   width: 220px;
   height: 50px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: rgb(0 21 41 / 2%) 0px 1px 4px;
-  color: var(--el-color-primary);
-  font-size: 16px;
   cursor: pointer;
-  // animation: logoAnimation 0.3s ease-in-out;
-  span {
-    white-space: nowrap;
-    display: inline-block;
-  }
-  &:hover {
-    span {
-      color: var(--color-primary-light-2);
-    }
-  }
-  &-medium-img {
-    width: 20px;
-    margin-right: 5px;
-  }
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.5px;
+  color: var(--next-bg-topBarColor);
+  padding: 0 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.layout-logo-size {
-  width: 100%;
-  height: 50px;
-  display: flex;
-  cursor: pointer;
-  // animation: logoAnimation 0.3s ease-in-out;
-  &-img {
-    width: 20px;
-    margin: auto;
-  }
-  // &:hover {
-  //   img {
-  //     animation: logoAnimation 0.3s ease-in-out;
-  //   }
-  // }
+.layout-aside .hw-logo {
+  color: var(--next-bg-menuBarColor);
+  height: 60px;
+  border-bottom: 1px solid #8882;
+}
+.hw-logo.mini {
+  width: 64px;
+  font-size: 16px;
 }
 </style>

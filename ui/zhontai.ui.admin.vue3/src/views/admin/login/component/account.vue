@@ -8,7 +8,15 @@
         prop="userName"
         :rules="[{ required: true, message: t('请输入账号'), trigger: ['blur', 'change'] }]"
       >
-        <el-input text :placeholder="$t('请输入账号')" v-model="state.ruleForm.userName" clearable autocomplete="off" @keyup.enter="onSignIn">
+        <el-input
+          text
+          :aria-label="$t('请输入账号')"
+          :placeholder="$t('请输入账号')"
+          v-model="state.ruleForm.userName"
+          clearable
+          autocomplete="off"
+          @keyup.enter="onSignIn"
+        >
           <template #prefix>
             <el-icon class="el-input__icon"><ele-User /></el-icon>
           </template>
@@ -62,7 +70,14 @@
         </el-input>
       </el-form-item>
       <el-form-item class="login-animation2" prop="password" :rules="[{ required: true, message: t('请输入密码'), trigger: ['blur', 'change'] }]">
-        <el-input :placeholder="$t('请输入密码')" v-model="state.ruleForm.password" show-password autocomplete="off" @keyup.enter="onSignIn">
+        <el-input
+          :placeholder="$t('请输入密码')"
+          v-model="state.ruleForm.password"
+          show-password
+          :aria-label="$t('请输入密码')"
+          autocomplete="current-password"
+          @keyup.enter="onSignIn"
+        >
           <template #prefix>
             <el-icon class="el-input__icon"><ele-Key /></el-icon>
           </template>

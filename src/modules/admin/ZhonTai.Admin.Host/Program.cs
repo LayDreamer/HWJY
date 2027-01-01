@@ -122,6 +122,8 @@ var host = new HostApp(new HostAppOptions
         if (CatalogEnabled(context))
         {
             CatalogStartup.Verify(context.Configuration);
+            if (Environment.GetEnvironmentVariable("HWJY_PRODUCT_LOCAL") == "v1")
+                context.Services.AddScoped<Hwjy.Public.Contracts.INdProducts, HWJY.Data.Governance.NdProducts>();
             context.Services.ConfigureSwaggerGen(options =>
             {
                 options.OperationFilter<CatalogOpenApi>();
@@ -193,7 +195,7 @@ var host = new HostApp(new HostAppOptions
 
             config.FailedThresholdCallback = failed =>
             {
-                AppInfo.Log.Error($@"消息处理失败！类型: {failed.MessageType}, 
+                AppInfo.Log.Error($@"消息处理失败！类型: {failed.MessageType},
 已重试 {config.FailedRetryCount} 次仍失败，需人工处理。消息名称: {failed.Message.GetName()}");
             };
 
@@ -302,7 +304,7 @@ var host = new HostApp(new HostAppOptions
                 parts.ApplicationParts.Remove(part);
         });
         if (localCollection != null || reviewLab) builder.AddApplicationPart(localApi);
-        if (trialProfile.Marketing) builder.AddApplicationPart(typeof(CodeTraceService).Assembly);
+        if (trialProfile.Marketing || (CatalogEnabled(context) && CampaignOpsService.Selected)) builder.AddApplicationPart(typeof(CodeTraceService).Assembly);
         builder.AddMvcOptions(o => o.Conventions.Add(new TrialControllers(trialProfile.Enabled, localCollection != null)));
         if (context.Environment.IsDevelopment()) builder.AddApplicationPart(typeof(Hwjy.G0.CategoryService).Assembly);
         // Exclude the SDK-generated application part unless the isolated package opted in.
@@ -318,7 +320,7 @@ var host = new HostApp(new HostAppOptions
     },
     ConfigureDynamicApiWithContext = (options, context) =>
     {
-        if (trialProfile.Marketing) options.AddAssemblyOptions(typeof(CodeTraceService).Assembly);
+        if (trialProfile.Marketing || (CatalogEnabled(context) && CampaignOpsService.Selected)) options.AddAssemblyOptions(typeof(CodeTraceService).Assembly);
         if (localCollection != null || reviewLab) options.AddAssemblyOptions(typeof(NandaService).Assembly);
         if (context.Environment.IsDevelopment()) options.AddAssemblyOptions(typeof(Hwjy.G0.CategoryService).Assembly);
         if (CatalogEnabled(context)) options.AddAssemblyOptions(typeof(Hwjy.Public.CatalogService).Assembly);

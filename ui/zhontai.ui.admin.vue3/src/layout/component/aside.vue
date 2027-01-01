@@ -11,6 +11,7 @@
 
 <script setup lang="ts" name="layoutAside">
 import { storeToRefs } from 'pinia'
+import { navigation, branchFor } from '../navigation'
 import { useRoutesList } from '/@/stores/routesList'
 import { useThemeConfig } from '/@/stores/themeConfig'
 import { useTagsViewRoutes } from '/@/stores/tagsViewRoutes'
@@ -22,6 +23,7 @@ const Vertical = defineAsyncComponent(() => import('/@/layout/navMenu/vertical.v
 
 // 定义变量内容
 const layoutAsideScrollbarRef = useTemplateRef('layoutAsideScrollbarRef')
+const route = useRoute()
 const stores = useRoutesList()
 const storesThemeConfig = useThemeConfig()
 const storesTagsViewRoutes = useTagsViewRoutes()
@@ -83,7 +85,11 @@ const closeLayoutAsideMobileMode = () => {
 }
 // 设置/过滤路由（非静态路由/是否显示在菜单中）
 const setFilterRoutes = () => {
-  if (themeConfig.value.layout === 'columns') return false
+  if (themeConfig.value.layout === 'columns' || (themeConfig.value.layout === 'classic' && themeConfig.value.isClassicSplitMenu)) {
+    const tree = navigation(routesList.value).tree
+    state.menuList = (branchFor(tree, route.path)?.children || tree[0]?.children || []) as RouteItems
+    return
+  }
   state.menuList = filterRoutesFun(routesList.value)
 }
 // 路由过滤递归函数

@@ -53,6 +53,25 @@ public sealed class CatalogScopeTests : IDisposable
         }) _db.Ado.ExecuteNonQuery(sql);
     }
 
+    [Theory]
+    [InlineData("ndpage","GET")]
+    [InlineData("ndsubmit","POST")]
+    [InlineData("ndreview","POST")]
+    public async Task ProductPermissionsRequireCurrentMenuRoleAndLiveAccount(string action,string method)
+    {
+        _context.Request.Method=method;
+        _context.Request.Path="/api/admin/catalog/"+action;
+        _db.Ado.ExecuteNonQuery("update base_permission set Code=@code where Id=6",new {code="api:admin:catalog:"+action});
+        _db.Ado.ExecuteNonQuery("update base_api set Path=@path,HttpMethods=@method where Id=7",new {path=_context.Request.Path.Value,method});
+        await Denied();
+        _db.Ado.ExecuteNonQuery("update base_permission set Path='/platform/nd/products' where Id=5");
+        Assert.Equal(2,(await Access()).Org);
+        _db.Ado.ExecuteNonQuery("update base_user set Enabled=0"); await Denied();
+        _db.Ado.ExecuteNonQuery("update base_user set Enabled=1");
+        _db.Ado.ExecuteNonQuery("delete from base_role_permission where RoleId=3 and PermissionId=6");
+        await Denied();
+    }
+
     private Task<CatalogAccess> Access() => CatalogScope.ResolveAsync(_db, 1, null, _context);
 
     private async Task Denied()

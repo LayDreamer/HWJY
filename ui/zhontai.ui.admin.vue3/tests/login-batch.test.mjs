@@ -72,6 +72,7 @@ async function fixture(module) {
     }
   }
   const deps = {
+    'vue-router': { useRoute: () => ({ path: '/marketing/stocktake' }) },
     vue: {
       ...vue,
       onMounted: (fn) => (readers.mount ??= new Set()).add(fn),

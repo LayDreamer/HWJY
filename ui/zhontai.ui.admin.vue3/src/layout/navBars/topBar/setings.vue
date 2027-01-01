@@ -429,6 +429,7 @@ import { ElMessage } from 'element-plus'
 import { useThemeConfig } from '/@/stores/themeConfig'
 import { useChangeColor } from '/@/utils/theme'
 import { verifyAndSpace } from '/@/utils/toolsValidate'
+import { applyHanwuDefaults } from '/@/theme/hanwu'
 import { Local } from '/@/utils/storage'
 import Watermark from '/@/utils/watermark'
 import commonFunction from '/@/utils/commonFunction'
@@ -471,6 +472,7 @@ const predefineFontColors = ref([
 const { locale, t } = useI18n()
 const storesThemeConfig = useThemeConfig()
 const { themeConfig } = storeToRefs(storesThemeConfig)
+applyHanwuDefaults(themeConfig.value, Local.get('themeConfig'))
 const { copyText } = commonFunction()
 const { getLightColor, getDarkColor } = useChangeColor()
 const state = reactive({

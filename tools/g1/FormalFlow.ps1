@@ -28,7 +28,14 @@ function Connect-Proof($user){
  return "Bearer "+$result.data.accessToken
 }
 function Invoke-ProofApi($action,$data,$auth=$operator,$request=[guid]::NewGuid().ToString()){
- $r=Invoke-RestMethod "$api/api/admin/nanda/$action" -Method Post -Body ($data | ConvertTo-Json -Depth 10) -ContentType application/json -Headers @{Authorization=$auth;'Idempotency-Key'=$request} -NoProxy -SkipHttpErrorCheck
+ $headers=@{Authorization=$auth;'Idempotency-Key'=$request}
+ if($action -eq 'maintain'){
+   $seen=Invoke-ProofApi browse @{source=$data.source;table=$data.table;round=$data.round} $auth
+   $match=@($seen.items|Where-Object id -eq $data.id)
+   if($match.Count -ne 1 -or !$match[0].observation -or !$seen.stamp -or $seen.round -ne $data.round){throw 'Stale mapping evidence'}
+   $headers['X-G1-View']=$seen.stamp.Split('.')[0]+'.'+$match[0].observation
+ }
+ $r=Invoke-RestMethod "$api/api/admin/nanda/$action" -Method Post -Body ($data | ConvertTo-Json -Depth 10) -ContentType application/json -Headers $headers -NoProxy -SkipHttpErrorCheck
  if(!$r.success){throw "API $action rejected $($r.code)"}
  return $r.data
 }

@@ -1,5 +1,6 @@
 <template>
-  <section class="layout-padding">
+  <CatalogSelection v-if="selectionOnly" />
+  <section v-else class="layout-padding">
     <div class="layout-padding-auto layout-padding-view stocktake">
       <header>
         <div>
@@ -144,6 +145,9 @@ import { OperationError, requestScope, unwrap } from './session'
 import PlanEditor from './PlanEditor.vue'
 import TaskDetail from './TaskDetail.vue'
 
+import { useRoute } from 'vue-router'
+import CatalogSelection from './CatalogSelection.vue'
+const selectionOnly = useRoute().path === '/platform/nd/selection'
 const api = new StocktakeApi()
 const options = { showErrorMessage: false }
 const currentLogin = usePageLogin(sessionChanged)
@@ -365,6 +369,7 @@ function sessionChanged() {
   discard('登录状态已变化，请重新加载。')
 }
 function enter() {
+  if (selectionOnly) return
   if (active) return
   active = true
   reload()

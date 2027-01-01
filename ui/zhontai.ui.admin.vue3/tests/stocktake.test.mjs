@@ -46,6 +46,7 @@ function screen(client) {
     presentation +
       '\nexport { scope, detail, drawer, result, busy, failure, retry, reload, load, open, saveReport, savePlan, create, sessionChanged }',
     {
+      'vue-router': { useRoute: () => ({ path: '/marketing/stocktake' }) },
       './model': model,
       './session': session,
       '/@/utils/pageLogin': { usePageLogin: () => () => true },

@@ -61,6 +61,7 @@ internal sealed class TrialControllers(string selected, bool collection) : IAppl
         foreach (var controller in model.Controllers.ToArray())
         {
             var type = controller.ControllerType.AsType();
+            if (type == typeof(CampaignOpsService) && selected == null && !collection && CampaignOpsService.Selected) continue;
             if (selected == "A05" && IntegrationService.Enabled && type == typeof(IntegrationService)) continue;
             if (selected == "A05" && ChannelService.Enabled && type == typeof(ChannelService)) continue;
             if (type.Assembly == typeof(CodeTraceService).Assembly && type != (selected switch

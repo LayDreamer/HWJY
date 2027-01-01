@@ -56,8 +56,8 @@ public sealed class CatalogScope(UnitOfWorkManagerCloud manager, IHttpContextAcc
         var action = path[Prefix.Length..];
         var method = action switch
         {
-            "scope" or "page" or "options" or "detail" => HttpMethods.Get,
-            "create" or "edit" or "disable" or "enable" => HttpMethods.Post,
+            "ndpage" or "scope" or "page" or "options" or "detail" => HttpMethods.Get,
+            "ndsubmit" or "ndreview" or "create" or "edit" or "disable" or "enable" => HttpMethods.Post,
             _ => throw Denied()
         };
         if (request.Method != method) throw Denied();
@@ -85,13 +85,13 @@ public sealed class CatalogScope(UnitOfWorkManagerCloud manager, IHttpContextAcc
               AND r.Type=@role AND r.IsDeleted=0
               AND p.Type=@dot AND p.IsDeleted=0 AND p.Enabled=1 AND p.Code=@code
               AND a.IsDeleted=0 AND a.Enabled=1 AND a.Path=@path AND a.HttpMethods=@method
-              AND menu.Type=@menuType AND menu.Path='/platform/system/catalog' AND menu.IsDeleted=0 AND menu.Enabled=1
+              AND menu.Type=@menuType AND menu.Path=@menuPath AND menu.IsDeleted=0 AND menu.Enabled=1
               AND (r.DataScope IN (@scopeAll,@dept,@children,@self) OR
                 (r.DataScope=@custom AND EXISTS (SELECT 1 FROM base_role_org ro WHERE ro.RoleId=r.Id AND ro.OrgId=o.Id)))
             """;
         var grants = await db.Ado.QueryAsync<Grant>(transaction, transaction == null ? sql : sql + " FOR SHARE OF u", new {
                 actor, userType = (int)type, role = (int)RoleType.Role, dot = (int)PermissionType.Dot,
-                code, path, method, menuType = (int)PermissionType.Menu, scopeAll = (int)DataScope.All,
+                code, path, method, menuPath = action.StartsWith("nd", StringComparison.Ordinal) ? "/platform/nd/products" : "/platform/system/catalog", menuType = (int)PermissionType.Menu, scopeAll = (int)DataScope.All,
                 dept = (int)DataScope.Dept, children = (int)DataScope.DeptWithChild,
                 self = (int)DataScope.Self, custom = (int)DataScope.Custom
             });

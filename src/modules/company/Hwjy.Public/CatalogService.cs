@@ -23,7 +23,7 @@ namespace Hwjy.Public;
 /// <summary>商品与单位（PUB-01，内部候选 v1-r1）</summary>
 [DynamicApi(Area = AdminConsts.AreaName)]
 [OperationMetadataOnly]
-public class CatalogService(UnitOfWorkManagerCloud manager, IHttpContextAccessor http, ICatalogScope scope,
+public partial class CatalogService(UnitOfWorkManagerCloud manager, IHttpContextAccessor http, ICatalogScope scope,
     FluentValidation.IValidator<CatalogEdit> validator) : BaseService, IDynamicApi, ICatalog
 {
     private IFreeSql Db => manager.GetUnitOfWorkManager(DbKeys.AdminDb).Orm;
@@ -182,6 +182,11 @@ public class CatalogService(UnitOfWorkManagerCloud manager, IHttpContextAccessor
                 !await UnitVisible(db, a, row))))
                 throw ResultOutput.Exception("记录已变更或状态不允许，请刷新", "Pub.Stale");
 
+            if (!create && Context.RequestServices.GetService(typeof(INdProducts)) is INdProducts intake &&
+                (intake.Governed(tx.GetOrBeginTransaction()!,a.Org,target) ||
+                 kind=="unit" && await db.Select<CatalogItem>().Where(x=>x.OrgId==a.Org && x.UnitId==target &&
+                    x.SubjectId==a.Subject && !x.IsDeleted).AnyAsync()))
+                throw ResultOutput.Exception("已关联商品，请从商品治理处理","Nd.Managed");
             if (input != null)
             {
                 row.Code = input.Code;

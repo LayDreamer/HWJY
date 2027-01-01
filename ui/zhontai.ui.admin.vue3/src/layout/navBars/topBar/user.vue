@@ -1,5 +1,12 @@
 <template>
   <div class="layout-navbars-breadcrumb-user pr15" :style="{ flex: layoutUserFlexNum }">
+    <span class="hw-env">{{ environment }}</span>
+    <button class="hw-search" type="button" @click="onSearchClick">
+      <el-icon><ele-Search /></el-icon><span>查找业务</span>
+    </button>
+    <router-link v-if="message" class="hw-message" :to="message.path" :title="message.title" :aria-label="message.title"
+      ><el-icon><ele-Bell /></el-icon
+    ></router-link>
     <el-dropdown :show-timeout="70" :hide-timeout="50" trigger="click" @command="onComponentSizeChange">
       <div class="layout-navbars-breadcrumb-user-icon">
         <i class="iconfont icon-ziti" :title="$t('组件大小')"></i>
@@ -24,15 +31,26 @@
         </el-dropdown-menu>
       </template>
     </el-dropdown>
-    <div class="layout-navbars-breadcrumb-user-icon" @click="onSearchClick">
-      <el-icon :title="$t('菜单搜索')">
-        <ele-Search />
-      </el-icon>
-    </div>
-    <div class="layout-navbars-breadcrumb-user-icon" @click="onLayoutSetingClick">
+    <div
+      class="layout-navbars-breadcrumb-user-icon"
+      role="button"
+      tabindex="0"
+      :aria-label="$t('布局配置')"
+      @keydown.enter="onLayoutSetingClick"
+      @keydown.space.prevent="onLayoutSetingClick"
+      @click="onLayoutSetingClick"
+    >
       <i class="icon-skin iconfont" :title="$t('布局配置')"></i>
     </div>
-    <div class="layout-navbars-breadcrumb-user-icon mr10" @click="onScreenfullClick">
+    <div
+      class="layout-navbars-breadcrumb-user-icon mr10"
+      role="button"
+      tabindex="0"
+      :aria-label="state.isScreenfull ? $t('关全屏') : $t('开全屏')"
+      @keydown.enter="onScreenfullClick"
+      @keydown.space.prevent="onScreenfullClick"
+      @click="onScreenfullClick"
+    >
       <i
         class="iconfont"
         :title="state.isScreenfull ? $t('关全屏') : $t('开全屏')"
@@ -41,26 +59,34 @@
     </div>
     <el-dropdown :show-timeout="70" :hide-timeout="50" @command="onHandleCommandClick">
       <span class="layout-navbars-breadcrumb-user-link">
-        <img :src="avatar" class="layout-navbars-breadcrumb-user-link-photo mr5" />
-        <span class="layout-navbars-breadcrumb-user-link-name">{{ userInfos.userName ? userInfos.userName : '' }}</span>
+        <img v-if="userInfos.photo" :src="userInfos.photo" class="layout-navbars-breadcrumb-user-link-photo mr5" />
+        <span v-else class="hw-monogram">{{ userInfos.userName?.slice(0, 1) }}</span>
+        <span class="hw-id" :title="[userInfos.userName, context].filter(Boolean).join(' · ')"
+          ><b>{{ userInfos.userName }}</b
+          ><small v-if="context">{{ context }}</small></span
+        >
         <el-icon class="el-icon--right">
           <ele-ArrowDown />
         </el-icon>
       </span>
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item command="/platform/workbench">{{ $t('工作台') }}</el-dropdown-item>
+          <el-dropdown-item v-if="home" :command="home.path">{{ home.title }}</el-dropdown-item>
           <el-dropdown-item command="/personal">{{ $t('个人中心') }}</el-dropdown-item>
           <el-dropdown-item divided command="logOut">{{ $t('退出登录') }}</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+    <button type="button" class="hw-logout" @click="onHandleCommandClick('logOut')">
+      <el-icon><ele-SwitchButton /></el-icon>{{ t('退出登录') }}
+    </button>
     <Search ref="searchRef" />
   </div>
 </template>
 
 <script setup lang="ts" name="layoutBreadcrumbUser">
 import { ElMessageBox, ElMessage } from 'element-plus'
+import { environment, useWorkspace } from '../../workspace'
 import screenfull from 'screenfull'
 import { useUserInfo } from '/@/stores/userInfo'
 import { useThemeConfig } from '/@/stores/themeConfig'
@@ -88,11 +114,9 @@ const state = <any>reactive({
   disabledSize: 'large',
 })
 
-// 头像地址
-const avatar = computed(() => {
-  return userInfos.value.photo || 'https://img2.baidu.com/it/u=1978192862,2048448374&fm=253&fmt=auto&app=138&f=JPEG?w=504&h=500'
-})
-
+const { pages, context } = useWorkspace()
+const home = computed(() => pages.value.find((p) => p.path === '/platform/workbench'))
+const message = computed(() => pages.value.find((p) => p.title === '消息中心'))
 // 设置分割样式
 const layoutUserFlexNum = computed(() => {
   let num: string | number
@@ -254,6 +278,87 @@ onMounted(() => {
   }
   :deep(.el-badge__content.is-fixed) {
     top: 12px;
+  }
+}
+
+.hw-env,
+.hw-search,
+.hw-logout,
+.hw-message {
+  font-size: 13px;
+  color: var(--next-bg-topBarColor);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.hw-search,
+.hw-logout,
+.hw-message {
+  cursor: pointer;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+}
+.hw-search {
+  background: var(--next-color-user-hover);
+  margin: 0 8px 0 16px;
+}
+.hw-search:hover,
+.hw-logout:hover,
+.hw-message:hover {
+  color: var(--el-color-primary);
+}
+.hw-logout {
+  margin-left: 12px;
+}
+.hw-monogram {
+  background: var(--hw-soft);
+  color: var(--hw-primary);
+  font-weight: 600;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  text-align: center;
+  line-height: 32px;
+  margin-right: 8px;
+}
+.layout-navbars-breadcrumb-user-link {
+  flex-shrink: 0;
+}
+.hw-monogram {
+  flex: none;
+}
+.hw-id {
+  display: grid;
+  gap: 3px;
+  line-height: 1.3;
+  width: max-content;
+  max-width: clamp(130px, 12vw, 220px);
+}
+.hw-id > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hw-id small {
+  font-size: 12px;
+}
+@media (max-width: 1200px) {
+  .hw-logout,
+  .hw-id small,
+  .hw-search span {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .hw-env,
+  .hw-id {
+    display: none;
+  }
+  .layout-navbars-breadcrumb-user-icon {
+    padding-inline: 6px;
   }
 }
 </style>

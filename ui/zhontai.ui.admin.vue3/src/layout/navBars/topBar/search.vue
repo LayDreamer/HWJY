@@ -1,124 +1,75 @@
 <template>
-  <div class="layout-search-dialog">
-    <el-dialog v-model="state.isShowSearch" destroy-on-close :show-close="false">
-      <template #footer>
-        <el-autocomplete
-          v-model="state.menuQuery"
-          :fetch-suggestions="menuSearch"
-          :placeholder="$t('菜单搜索：支持中文、路由路径')"
-          ref="layoutMenuAutocompleteRef"
-          @select="onHandleSelect"
-          :fit-input-width="true"
-        >
-          <template #prefix>
-            <el-icon class="el-input__icon">
-              <ele-Search />
-            </el-icon>
-          </template>
-          <template #default="{ item }">
-            <div>
-              <SvgIcon :name="item.meta.icon" class="mr5" />
-              {{ $t(item.meta.title) }}
-            </div>
-          </template>
-        </el-autocomplete>
-      </template>
-    </el-dialog>
-  </div>
+  <el-dialog v-model="open" :title="t('菜单搜索')" width="min(580px,94vw)" append-to-body destroy-on-close @opened="input?.focus()">
+    <div class="hw-finder">
+      <el-input
+        ref="input"
+        v-model="query"
+        clearable
+        prefix-icon="ele-Search"
+        :placeholder="t('菜单搜索：支持中文、路由路径')"
+        @keydown.enter.prevent="choose(results[0])"
+      />
+      <div class="matches">
+        <button v-for="item in results" :key="item.path" type="button" @click="choose(item)">
+          <SvgIcon :name="item.icon" /><span>{{ t(item.title) }}</span
+          ><small>{{ item.domain }} {{ item.section }}</small>
+        </button>
+        <el-empty v-if="!results.length" :image-size="62" description="未找到匹配的功能" />
+      </div>
+    </div>
+  </el-dialog>
 </template>
-
 <script setup lang="ts" name="layoutBreadcrumbSearch">
-import { useTagsViewRoutes } from '/@/stores/tagsViewRoutes'
+import { useWorkspace } from '../../workspace'
+import { matching, type Entry } from '../../navigation'
 import { t } from '/@/i18n'
-
-// 定义变量内容
-const storesTagsViewRoutes = useTagsViewRoutes()
-const { tagsViewRoutes } = storeToRefs(storesTagsViewRoutes)
-const layoutMenuAutocompleteRef = ref()
+const { pages } = useWorkspace()
 const router = useRouter()
-const state = reactive<SearchState>({
-  isShowSearch: false,
-  menuQuery: '',
-  tagsViewList: [],
-})
-
-// 搜索弹窗打开
-const openSearch = () => {
-  state.menuQuery = ''
-  state.isShowSearch = true
-  initTageView()
-  nextTick(() => {
-    setTimeout(() => {
-      layoutMenuAutocompleteRef.value.focus()
-    })
-  })
-}
-// 搜索弹窗关闭
-const closeSearch = () => {
-  state.isShowSearch = false
-}
-// 菜单搜索数据过滤
-const menuSearch = (queryString: string, cb: Function) => {
-  let results = queryString ? state.tagsViewList.filter(createFilter(queryString)) : state.tagsViewList
-  cb(results)
-}
-// 菜单搜索过滤
-const createFilter = (queryString: string) => {
-  return (restaurant: RouteItem) => {
-    return (
-      restaurant.path.toLowerCase().indexOf(queryString.toLowerCase()) > -1 ||
-      restaurant.meta!.title!.toLowerCase().indexOf(queryString.toLowerCase()) > -1 ||
-      t(restaurant.meta!.title!).indexOf(queryString.toLowerCase()) > -1
-    )
+const open = ref(false)
+const input = useTemplateRef('input')
+const query = ref('')
+const results = computed(() => matching(pages.value, query.value, t))
+function choose(item?: Entry) {
+  if (item && pages.value.some((p) => p.path === item.path)) {
+    open.value = false
+    router.push(item.path)
   }
 }
-// 初始化菜单数据
-const initTageView = () => {
-  if (state.tagsViewList.length > 0) return false
-  tagsViewRoutes.value.map((v: RouteItem) => {
-    if (!v.meta?.isHide) state.tagsViewList.push({ ...v })
-  })
-}
-// 当前菜单选中时
-const onHandleSelect = (item: RouteItem) => {
-  let { path, redirect } = item
-  if (item.meta?.isLink && !item.meta?.isIframe) window.open(item.meta?.isLink)
-  else if (redirect) router.push(redirect)
-  else router.push(path)
-  closeSearch()
-}
-
-// 暴露变量
 defineExpose({
-  openSearch,
+  openSearch() {
+    query.value = ''
+    open.value = true
+  },
 })
 </script>
-
-<style scoped lang="scss">
-.layout-search-dialog {
-  position: relative;
-  :deep(.el-dialog) {
-    background-color: unset;
-    box-shadow: unset;
-    .el-dialog__header,
-    .el-dialog__body {
-      display: none;
-    }
-    .el-dialog__footer {
-      position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-      top: -53vh;
-      width: 100%;
-    }
-  }
-  :deep(.el-autocomplete) {
-    width: 560px;
-    position: absolute;
-    top: 150px;
-    left: 50%;
-    transform: translateX(-50%);
-    background-color: var(--el-bg-color-overlay);
-  }
+<style scoped>
+.matches {
+  overflow: auto;
+  max-height: 48vh;
+  margin-top: 12px;
+}
+.matches button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  text-align: left;
+  padding: 8px 12px;
+  color: var(--el-text-color-primary);
+  cursor: pointer;
+  font-size: 14px;
+}
+.matches button:hover,
+.matches button:focus-visible {
+  background: var(--el-fill-color-light);
+  outline: 1px solid var(--el-color-primary);
+  outline-offset: -1px;
+}
+.matches small {
+  margin-left: auto;
+  color: var(--el-text-color-regular);
 }
 </style>
