@@ -4,7 +4,7 @@
       <header class="bar">
         <div>
           <h2>{{ titles[mode] }}</h2>
-          <span class="badge">本地隔离 · 合成数据</span>
+          <span class="badge">本地隔离 · 仅模拟投放</span>
         </div>
         <div v-if="!editing">
           <el-button @click="refresh">刷新</el-button>

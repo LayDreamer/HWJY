@@ -89,16 +89,18 @@ async function search(keyword: string) {
 }
 async function choose(id: string) {
   selected.value = undefined
-  if (!id) return
   const n = ++seq
   loading.value = false
+  if (!id) return
+  const option = items.value.find((i) => i.id === id)
+  if (!option) return reset()
   try {
     const detail = await api.detail({ kind: 'product', expectedOrgId: org, id })
     if (n !== seq) return
-    if (!detail.success || !detail.data?.enabled || owner !== loginScope()) return reset()
+    if (!detail.success || !detail.data?.enabled || detail.data.id !== id || detail.data.revision !== option.revision || owner !== loginScope()) return reset()
     const result = await api.options({ kind: 'product', expectedOrgId: org, keyword: detail.data.code, page: 1, size: 100 })
     if (n !== seq) return
-    const row = result.data?.items.find((i) => i.id === id && i.enabled)
+    const row = result.data?.items.find((i) => i.id === id && i.enabled && i.revision === option.revision)
     if (!result.success || !row || owner !== loginScope()) return reset()
     selected.value = row
   } catch {
@@ -118,7 +120,7 @@ onMounted(() => search(''))
 .label,
 p,
 small {
-  color: var(--el-text-color-secondary);
+  color: var(--el-text-color-regular);
 }
 h2 {
   margin: 12px 0;
