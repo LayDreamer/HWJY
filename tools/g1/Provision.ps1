@@ -47,7 +47,7 @@ GRANT SELECT, INSERT ON ``hwjy\_g1\_log``.* TO 'g1_log'@'%';
             if ((Invoke-LocalSql source "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='hwjy_g1_synthetic'") -ne '0') {
                 throw 'Unverified synthetic schema'
             }
-            Invoke-LocalSql source (Get-Content database/mysql/g1-local/lab-synthetic.sql -Raw)
+            Invoke-LocalSql source (Get-Content database/mysql/experiments/collection/access/lab-synthetic.sql -Raw)
             Invoke-LocalSql source "$(New-LocalAccount g1_synthetic_read) GRANT SELECT ON hwjy_g1_synthetic.Product TO 'g1_synthetic_read'@'%';"
             $state.source.synthetic=$true
             Save-LocalState

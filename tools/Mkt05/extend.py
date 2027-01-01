@@ -4,7 +4,10 @@ basepath=root/'database/mysql'
 def load(file): return json.loads((basepath/file).read_text('utf-8-sig'))
 def execute(step,op='up'):
     k,h=dict(up=('path','checksum'),down=('rollbackPath','rollbackChecksum'),check=('check','checksumCheck'))[op]
-    data=(basepath/step[k]).read_bytes()
+    file=step[k]
+    if file=='g2/messages.sql':file='experiments/messaging/messages.sql'
+    if file.startswith('nd-product/'):file='experiments/product/adoption/'+file.split('/')[-1]
+    data=(basepath/file).read_bytes()
     assert hashlib.sha256(data).hexdigest()==step[h].lower()
     stmt=data.decode('utf-8-sig')
     if 'CREATE PROCEDURE' in stmt:stmt='DELIMITER //\n'+stmt.replace('END;', 'END//\nDELIMITER ;')
@@ -17,7 +20,7 @@ def install():
     if not exists('pub_outbox'):execute(load('g2-main.json')['migrations'][-1])
     assert exists('pub_inbox')
     for file in ['manifest.json','v210.json']:
-        step=load('nd-product/'+file)
+        step=load('experiments/product/adoption/'+file)
         for op in ['up','down','up','check']:execute(step,op)
     sql("""INSERT INTO base_role_permission(Id,RoleId,PermissionId)
         SELECT p.Id+3000000+r.Id-705220000000010+(r.Id-705220000000010)*1000,r.Id,p.Id FROM base_role r JOIN base_permission p

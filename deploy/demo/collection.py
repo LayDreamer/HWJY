@@ -14,7 +14,7 @@ def setup():
                     sql('source',sub.read(fn).decode('utf-8-sig'))
     for schema,suffix in [('hwjy_nd_sandbox','sandbox'),('hwjy_nd_mirror','mirror'),('hwjy_g1_synthetic','lab-synthetic')]:
         if sql('source',"SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='"+schema+"'")=='0':
-            sql('source',file('g1-local/'+suffix+'.sql'))
+            sql('source',file('experiments/collection/access/'+suffix+'.sql'))
     sql('source','CREATE TABLE IF NOT EXISTS hwjy_nd_volume.Catgory LIKE hwjy_nd_mirror.Catgory; CREATE TABLE IF NOT EXISTS hwjy_nd_volume.Product LIKE hwjy_nd_mirror.Product;')
     if sql('ods',"SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='hwjy_g1_capture'")=='0':
         sql('ods',"CREATE DATABASE hwjy_g1_capture COLLATE utf8mb4_bin;CREATE USER 'g1_def'@'%' ACCOUNT LOCK; GRANT SELECT,INSERT,UPDATE,EXECUTE ON hwjy_g1_capture.* TO 'g1_def'@'%';")

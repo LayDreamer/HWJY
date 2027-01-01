@@ -1,5 +1,7 @@
 # 质量 Gate
 
+先读[测试矩阵](testing/README.md)。工程变更检查要求 Python 3.12+ 和完整 Git 基线，所有范围均阻断违规变更。前端 Node 统计必须非零且全部通过。独立环境与批次报告见[操作手册](development/README.md)。
+
 验收平台为 Windows。前置环境：.NET 10 SDK、pnpm 11.25.0，推荐使用与 CI 一致的 Node.js 24；其他受支持的 Node 版本见前端 `package.json` 的 `engines`。前端依赖通过 `pnpm install --frozen-lockfile` 安装，后端通过 `dotnet restore src/ZhonTai.sln` 恢复。命令从仓库根目录运行。
 
 ```powershell
@@ -52,7 +54,7 @@ ConfigCenter 先加载基础 `名称.json`，再加载当前环境的 `名称.�
 pwsh -NoProfile -File tools/run-p0-gate.ps1 -Mode Full -NoRestore
 
 # 可指定已有的 MySQL 二进制目录，无需安装 Windows 服务
-pwsh -NoProfile -File tools/run-p0-gate.ps1 -Mode Full -NoRestore -MySqlBinaryDirectory 'D:/tools/mysql/mysql-8.4.11-winx64/bin'
+pwsh -NoProfile -File tools/run-p0-gate.ps1 -Mode Full -NoRestore -MySqlBinaryDirectory $env:ADMINCORE_MYSQL_BIN
 ```
 
 `run-quality-gate.ps1 -Mode Full` 同样自动管理实例。二进制优先取自 `-MySqlBinaryDirectory`，其次取自进程变量 `ADMINCORE_MYSQL_BIN`；均未设置时从官方 CDN 下载固定的 8.4.11 ZIP。显式指定无效目录时直接报错。默认工作目录为 `RUNNER_TEMP` 或系统临时目录下的新 GUID 目录；可用 `-MySqlWorkingDirectory` 指定**尚不存在**的目录，推荐使用不含中文的路径。
@@ -68,7 +70,7 @@ pwsh -NoProfile -File tools/run-p0-gate.ps1 -Mode Full -NoRestore -MySqlBinaryDi
 恢复后端依赖后，可执行独立的生命周期回归（需提供已安装的 MySQL 8.4 二进制目录）：
 
 ```powershell
-pwsh -NoProfile -File tools/test-mysql-isolation.ps1 -MySqlBinaryDirectory 'D:/tools/mysql/mysql-8.4.11-winx64/bin'
+pwsh -NoProfile -File tools/test-mysql-isolation.ps1 -MySqlBinaryDirectory $env:ADMINCORE_MYSQL_BIN
 ```
 
 该回归覆盖危险端口、占用端口、已有目录、实例身份、成功及失败清理、未设置与空值环境变量恢复，以及继承错误 3306 配置时的完整后端验收。结束后核对原有 MySQL 监听和进程身份未变；不会认证或查询日常数据库。验证结果和日志写入新的临时证据目录，可用 `-EvidenceDirectory` 指定尚不存在的目录。
@@ -106,7 +108,7 @@ pwsh -NoProfile -File tools/test-mysql-isolation.ps1 -MySqlBinaryDirectory 'D:/t
 
 文档白名单为根目录 `README*.md`、`CHANGELOG.md`、`CONTRIBUTING.md`、`SECURITY.md`，`docs/` 下的 Markdown，`ui/` 下的 `README*.md`，以及 `tools/QUALITY-GATE.md`。单端改动可以附带这些文档。单端模式不单独执行依赖审计，不生成 Full 复用证明。具体路径见 `tools/quality-gate-plan.ps1` 的 `Get-CodeScope`。
 
-前后端混改、删除或重命名视图、认证权限核心代码、接口契约、数据库、依赖、工作流、配置及未知路径仍走 Full。比较范围包括删除及重命名前的路径，不只检查最后一次提交。现有后端测试入口运行 Admin 测试项目的 P0 用例，企业模块新增独立测试项目时需另外接入。
+前后端混改、删除或重命名视图、认证权限核心代码、接口契约、数据库、依赖、工作流、配置及未知路径仍走 Full。比较范围包括删除及重命名前的路径，不只检查最后一次提交。现有后端测试入口运行 Admin 测试项目的 P0 用例，登记的标准独立 .NET 测试工程由 Platform03 自动发现，范围见[测试矩阵](testing/README.md)。
 
 主分支去重仅接受可核实的普通双父合并：推送前提交必须为第一父，第二父须为本仓已合并 PR 的 head，第一父已包含在该 head 中，且最终文件树与 head 文件树一致。还需核实该 head 在本仓本工作流上的最新 PR 运行成功，**Run full quality gate** 和 **Audit high and critical dependencies** 两步均实际成功，证据在 24 小时内，且成功步骤记录的已验证源码树与合并树完全一致。该源码树只在 Full 和审计通过、工作树无未提交源码变更时记录，兼容 GitHub 在 PR 合并后返回空关联列表的情况。文档轻量运行的绿色状态不能作为 Full 证明。旧运行没有源码树记录时，以及 Squash/rebase、批量推送、未覆盖的主线变化、过期证明、API 错误或证据不足时均回退 Full；手动触发始终 Full。工作流仅增加读取 PR 和 Actions 运行的权限，不需要写权限。
 
@@ -137,3 +139,26 @@ GitHub 的 PR 缓存作用域不能供其他 PR 直接复用。首次启用后�
 Core 直接固定 `log4net` 2.0.17，覆盖对象存储依赖 `BceSdkDotNetCore` 引入的 2.0.8，修复其严重 XML 外部实体漏洞并保持 2.x 兼容。此版本仍有中危 XML 日志事件丢失公告；与前端中危结果一同保留，按本次高危/严重修复范围不忽略、不宣称全部漏洞清零。
 
 Excel 引擎采用 MIT 许可的 ClosedXML 0.105.1，移除 Magicodes.IE.Excel/EPPlus 与 ImageSharp，不需要 Six Labors 图片许可证。保留 Magicodes.IE.Core 的列注解、导入结果和业务错误回调；字典 DTO 改用其通用 Importer/Exporter 注解。`ExcelWorkbook` 覆盖当前仓库使用的模板、中文布尔映射、必填/类型/重复校验、错误注释、导出列顺序、Light9 样式、日期格式和内嵌图片，`IEHelper` 保留下载文件名、XLSX MIME、缓存期限和回调契约。此适配不宣称实现原 Magicodes Excel 的所有高级扩展功能；新增导入导出场景应补充对应回归。
+
+## 数据库检查
+
+统一门禁的 Backend 和 All 在数据库启动前执行离线登记检查、正反例以及 Release 工具构建。需要 Python 3.12+、Git 和 PowerShell 7。命令及限制见[数据库规范](../database/DEVELOPMENT.md)。数据库改动走 Full。静态检查通过后仍需独立验收原库升级、退回、历史摘要、专用实验和资源回收。
+
+Collect02 跨版本管道只能对合成夹具执行。先按现有项目构建 Release，确认本机已有 MySQL 5.7.44 和 8.4.11 镜像、Docker 可用、独立证据目录和足够内存，再调用下列入口。它会创建两个独立临时实例及独立网络，使用动态回环端口与 tmpfs，并在退出时逐项复核和回收。
+
+~~~powershell
+$evidence = New-Item -ItemType Directory -Path ("artifacts/quality/pipeline-" + [guid]::NewGuid().ToString('N'))
+pwsh -NoProfile -File tools/Nanda.Segments/Lab/Run.ps1 -Mode pipeline -Assembly (Resolve-Path src/collectors/HWJY.Collector.Collect02.Tests/bin/Release/net10.0/HWJY.Collector.Collect02.Tests.dll) -Evidence $evidence.FullName
+~~~
+
+### 迁移基线
+
+工程与数据库共用 tools/db/catalog.py 的 trusted_base。PowerShell 7.5+。本地 Integration 指定当次 develop 完整 SHA。工作流完整检出后，在分流和复用之前运行 `tools/database.ps1 validate -Integration`。Backend 和 All 仍运行数据库检查与正反例。GitHub Actions 下即使没有传入开关也执行严格检查。手动执行 Full 的基线参数及本地检查边界见[数据库操作手册](../database/OPERATIONS.md)。
+
+|事件|可信来源和检查|
+|---|---|
+|pull_request|核对目标仓库、分支和事件 base.sha。默认合成合并的双亲须依次为 base.sha、head.sha。直接检出 PR 提交时必须包含目标提交|
+|受保护分支 push|核对事件 ref、after 与检出 HEAD，使用 before。新建、删除、强推和零 SHA 不作为可验证的分支更新|
+|标签 push、schedule、workflow_dispatch|仓库管理员预先将已核准的完整祖先 SHA 写入 Actions 变量 `HWJY_DB_BASELINE_SHA`。按目标更新和复核，禁止取候选自身或猜测父提交|
+
+事件与显式参数不一致、缺少可信基线或历史不完整时阻断，禁止自动降级。按分支分别维护可信检查点，跨分支不可达时须先由维护人核实。测试采用临时文件与模拟 Git 树，不向项目写入对象或提交。

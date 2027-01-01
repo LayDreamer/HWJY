@@ -77,7 +77,7 @@ try
             continue;
         }
         platform.Verify(plan);
-        var root = Path.Combine(manifestRoot, "m02-local");
+        var root = Path.Combine(manifestRoot, "experiments/marketing/design");
         var file = Path.Combine(root, "main.json");
         var entry = P0MigrationManifest.Load(file).Forward(root).Single();
         Require(entry.Version == version && entry.Path == "main.sql" && entry.RollbackPath == "main.down.sql", "Manifest");

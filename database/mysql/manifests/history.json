@@ -1,0 +1,562 @@
+{
+  "database/code-trace/001.down.sql": [
+    "database/mysql/experiments/traceability/001.down.sql",
+    "7c1ae2ef1ca909f676a0fd5e592e31ceec1f6e8b4d016df5402f99676c49f364"
+  ],
+  "database/code-trace/001.up.sql": [
+    "database/mysql/experiments/traceability/001.up.sql",
+    "2b9d1bdc5b0340330a2b0503b04c3ed0bed4aa0211f6037e692877ef86fd0fe6"
+  ],
+  "database/code-trace/candidate.json": [
+    "database/mysql/experiments/traceability/candidate.json",
+    "a958749c526fc49e059ace6de52b479f1badba6d23126f452e76d831d8757b5b"
+  ],
+  "database/code-trace/lab.sql": [
+    "database/mysql/experiments/traceability/lab.sql",
+    "27f200f0623de7a516dc35504239c72bbc2657ce36c42c2c2cdd1a3278d7d224"
+  ],
+  "database/i01-a03.json": [
+    "database/i01-a03.json",
+    "b1b5d6de50c788d8f647953705e0a4a26353759bb68daf9c3fe58a14813ff9ec"
+  ],
+  "database/i01-a04.json": [
+    "database/i01-a04.json",
+    "a1170d54eaab01bc5eef518fae7b59e6f7669769892f205787a541ea14ad6c5f"
+  ],
+  "database/i01-a05.json": [
+    "database/i01-a05.json",
+    "99d1e6472cadd039fa78a8f74deb5ed8a1dfc14614807e6515ee284637471e2e"
+  ],
+  "database/i01-a06.json": [
+    "database/i01-a06.json",
+    "43a0012a92d76af221d48b2643f83a33dadad9ce7e3929146debb3645e6ede28"
+  ],
+  "database/i01-channel.json": [
+    "database/i01-channel.json",
+    "e15978eedf10e3f1d565164e64d94d529f4b83ef258a4d81a487a4f0a5ea7d74"
+  ],
+  "database/maintenance/20261102_retired_menus.mysql.sql": [
+    "database/maintenance/20261102_retired_menus.mysql.sql",
+    "bf0c4eff636e8f4fcfc227bf78f56dec84d002e7de6b254c7b9d0dc62f7a3414"
+  ],
+  "database/maintenance/20261102_retired_menus.rollback.mysql.sql": [
+    "database/maintenance/20261102_retired_menus.rollback.mysql.sql",
+    "5958a8cf686657b5671d8f1fb36095026e5dcf623b46ac5c6ffec9babb1a6290"
+  ],
+  "database/migrations/P0_001_AdminCoreCleanup.sql": [
+    "database/maintenance/sqlite/P0_001_AdminCoreCleanup.sql",
+    "a4b49dadbfd0e62a87d4216772be5e5856f6c21679e84d24532c231117b2d08c"
+  ],
+  "database/migrations/P0_001_AdminCoreCleanup_Rollback.sql": [
+    "database/maintenance/sqlite/P0_001_AdminCoreCleanup_Rollback.sql",
+    "d8644c79c807f498940b7431959c3cc37a7b4a6da879a40b7c39b0cb1f016f6f"
+  ],
+  "database/migrations/P0_003_RemoveDeadPermissionApi.sql": [
+    "database/maintenance/sqlite/P0_003_RemoveDeadPermissionApi.sql",
+    "84e1708cc49f7efe81a94ae1a9ea7ef56c921dd017f345358852aed61fc27d7d"
+  ],
+  "database/migrations/P0_003_RemoveDeadPermissionApi_Rollback.sql": [
+    "database/maintenance/sqlite/P0_003_RemoveDeadPermissionApi_Rollback.sql",
+    "2c3fc30b8f4e37596a8701570eebc3576cfe45f77376fd2ade27c90a8e506bee"
+  ],
+  "database/migrations/P0_004_RemoveReinsertedDeadPermissionApi.sql": [
+    "database/maintenance/sqlite/P0_004_RemoveReinsertedDeadPermissionApi.sql",
+    "fd13dcfb437343e1b9073ca4cd9076787d44e496d35da03ab1232fff28f53d60"
+  ],
+  "database/migrations/P0_004_RemoveReinsertedDeadPermissionApi_Rollback.sql": [
+    "database/maintenance/sqlite/P0_004_RemoveReinsertedDeadPermissionApi_Rollback.sql",
+    "60340cf7b0ab77436db632164feec07faacfff44538c9d8a3da57e1c219453d2"
+  ],
+  "database/mysql/a04-main.json": [
+    "database/mysql/a04-main.json",
+    "4d7c7af724edd2fa0327f7690ae42f7b09664cd6a15e083375a5a845e2b50bfb"
+  ],
+  "database/mysql/a04/unit.down.sql": [
+    "database/mysql/experiments/product/units/unit.down.sql",
+    "6dc2c322f9335d2eefb2265bbe5dd92d8e8598edd64b8edeb13646642e3ecd0b"
+  ],
+  "database/mysql/a04/unit.sql": [
+    "database/mysql/experiments/product/units/unit.sql",
+    "4f37efdef1e6fedc9392698cbf37f779c9c2be26577beb6df1223d2b51f148c1"
+  ],
+  "database/mysql/a05-local/main.json": [
+    "database/mysql/experiments/inventory/main.json",
+    "19e3fd41b60e042d5c558fd87f39385ab9212ec2484f09c9006e82747f33ccf2"
+  ],
+  "database/mysql/a05-local/stocktake.down.sql": [
+    "database/mysql/experiments/inventory/stocktake.down.sql",
+    "0f973a3940da91c8173bdcd8ba01cbb426517c0aa686b3599ed9bf58c2eb01bd"
+  ],
+  "database/mysql/a05-local/stocktake.sql": [
+    "database/mysql/experiments/inventory/stocktake.sql",
+    "8a4d0f7a293c41715b1e40ee8205bf9cb8ad1a828abd880e324e8cead11cdb59"
+  ],
+  "database/mysql/baseline/V20260916.002_platform_baseline.sql": [
+    "database/mysql/baseline/V20260916.002_platform_baseline.sql",
+    "b934264100fa02dcc56931e20d62dc3f729812729c61d37e3eded1757ba19369"
+  ],
+  "database/mysql/bootstrap/V20260916.001_bootstrap.sql": [
+    "database/mysql/bootstrap/V20260916.001_bootstrap.sql",
+    "b722b1238bff5b15536d20b52c13511a7b781a6a67ca4bed4c9e10102eb2d1d0"
+  ],
+  "database/mysql/channel-local/channel.down.sql": [
+    "database/mysql/experiments/channel/channel.down.sql",
+    "dd5ed1bd5b243ddf429dc202f6e8b806100f88d920aa6a352341ef8eb5002c35"
+  ],
+  "database/mysql/channel-local/channel.sql": [
+    "database/mysql/experiments/channel/channel.sql",
+    "1fa4d6314b93dbaecdcaca8aaf0cc26b0f9048927dfc50aae3f561baae887117"
+  ],
+  "database/mysql/collect02/main.down.sql": [
+    "database/mysql/experiments/collection/connectors/main.down.sql",
+    "55aa908dc44a6c67ee974fbed9854e2cf2a6b8334d3b321dc7c2fb848eb5be87"
+  ],
+  "database/mysql/collect02/main.up.sql": [
+    "database/mysql/experiments/collection/connectors/main.up.sql",
+    "4d56674e99b4e9d0f4c6e5ea59539173502b68758448d8939bf79106f31b543c"
+  ],
+  "database/mysql/collect02/ods.down.sql": [
+    "database/mysql/experiments/collection/connectors/ods.down.sql",
+    "99784e6bac68b6d4e11287bae2545c03ff59eaa7c88f7cee119e8a56f7d987ca"
+  ],
+  "database/mysql/collect02/ods.up.sql": [
+    "database/mysql/experiments/collection/connectors/ods.up.sql",
+    "daee50103010c543eee0bc695a10de1c817ee16e2e80ced07b98d2840948e63e"
+  ],
+  "database/mysql/data01/candidate.sql": [
+    "database/mysql/experiments/governance/mapping/candidate.sql",
+    "2e478b8024f079d11e12e99b78406de54c5bbc27e8a1a8c11c701792c3084347"
+  ],
+  "database/mysql/data01/down.sql": [
+    "database/mysql/experiments/governance/mapping/down.sql",
+    "f4e96ecc1542ae66a797113676067ad4e8de97f7bb0670c138624f551f73e68f"
+  ],
+  "database/mysql/data02/20261231.902.check.sql": [
+    "database/mysql/experiments/collection/scheduler/20261231.902.check.sql",
+    "8ea6eb6b4d48e0c2eb393f336322caf571e9b84abd253a02286725eaa0506011"
+  ],
+  "database/mysql/data02/20261231.902.down.sql": [
+    "database/mysql/experiments/collection/scheduler/20261231.902.down.sql",
+    "28313be93996c71a688720dd952afbb0e8b5001d6fc53b76916d119024313232"
+  ],
+  "database/mysql/data02/20261231.902.up.sql": [
+    "database/mysql/experiments/collection/scheduler/20261231.902.up.sql",
+    "518f38d385ad31981a20a2c4304f1abb1132f06c432501fada8ea2cbd2860165"
+  ],
+  "database/mysql/dev-log.json": [
+    "database/mysql/dev-log.json",
+    "28aefc4a0d7d7f0947c1e9173590129c3d98c048c19fb402ab876612f65dfa7e"
+  ],
+  "database/mysql/dev-main.json": [
+    "database/mysql/dev-main.json",
+    "aadf1583961504f93ca3c58b3be49dcb6b05adc1fe30a9787bc625559696a705"
+  ],
+  "database/mysql/dev/category.down.sql": [
+    "database/mysql/dev/category.down.sql",
+    "ba60a312b989f9c8dd40f6a536cb1c408b6e2a58ae5850db64f437f6a2043218"
+  ],
+  "database/mysql/dev/category.sql": [
+    "database/mysql/dev/category.sql",
+    "aecbcfbfbbfbfd1ccb9d27a09153a761ef329f65c7453e7b535080c4358abea3"
+  ],
+  "database/mysql/dev/log.down.sql": [
+    "database/mysql/dev/log.down.sql",
+    "4bf8ac5c08570ecbad2a0d117cc962d0b669d96d7c4f70381d83ee6083d9af33"
+  ],
+  "database/mysql/dev/log.sql": [
+    "database/mysql/dev/log.sql",
+    "7976a8e393aaf604e3517c755e5e44974dd734db912a761e7f2a8a3fa1a58f6d"
+  ],
+  "database/mysql/dev/main.down.sql": [
+    "database/mysql/dev/main.down.sql",
+    "9e280a7d5c8f8426d0cdca0c942c973ca0590210e25bc56fa8433e43f6ff4684"
+  ],
+  "database/mysql/dev/main.sql": [
+    "database/mysql/dev/main.sql",
+    "773516d0f60b0a60f40717c21b814d9914322ef1e06766b529ccceceb9de39f4"
+  ],
+  "database/mysql/dev/pub01.down.sql": [
+    "database/mysql/dev/pub01.down.sql",
+    "2923fd343c387e59ed6b76055164413028eed7ba7bf504f50cd8e910b67d6dbc"
+  ],
+  "database/mysql/dev/pub01.sql": [
+    "database/mysql/dev/pub01.sql",
+    "ba522caaea49e94d2bdb1cc56dee2b06b9bda51591706cff52129fdef54b1b87"
+  ],
+  "database/mysql/g1-local/001.main.down.sql": [
+    "database/mysql/experiments/collection/access/001.main.down.sql",
+    "b21e880bb04155eb1108f84a72ce45a15897b1c9b729299dfe2abb3bc0868123"
+  ],
+  "database/mysql/g1-local/001.main.sql": [
+    "database/mysql/experiments/collection/access/001.main.sql",
+    "3fbd79da407c1692a05f04ede1dbb2c4ab7293aae4f93cfb463aa45aa31c2d50"
+  ],
+  "database/mysql/g1-local/001.ods.down.sql": [
+    "database/mysql/experiments/collection/access/001.ods.down.sql",
+    "267b42a07e5990a2412ec990407691c2c0f9ee9e78f354fd56a7fe7337788c48"
+  ],
+  "database/mysql/g1-local/001.ods.sql": [
+    "database/mysql/experiments/collection/access/001.ods.sql",
+    "ac6a10eb7c3a1acdbb5dfd145c900fedf48f57e87c67c3005af1036df9d69116"
+  ],
+  "database/mysql/g1-local/002.main.down.sql": [
+    "database/mysql/experiments/collection/access/002.main.down.sql",
+    "43f489f3cc37ed38c8566a80dc1979afb20a98a9ff7ad7c58047ace2f9f8ec98"
+  ],
+  "database/mysql/g1-local/002.main.sql": [
+    "database/mysql/experiments/collection/access/002.main.sql",
+    "d5184bbb5c827ac8e00989f680a12d45d5a89205e4d32d41dcf0bff4807177fe"
+  ],
+  "database/mysql/g1-local/002.ods.down.sql": [
+    "database/mysql/experiments/collection/access/002.ods.down.sql",
+    "ced5785b5ca2ed1d2c61fc31778880d07869570cc1be2ff1a482a757347b1216"
+  ],
+  "database/mysql/g1-local/002.ods.sql": [
+    "database/mysql/experiments/collection/access/002.ods.sql",
+    "e6483474e4ea9ae3aefdbcf66879f4d17fe75e000d2436199b7d6dbe4cb7117f"
+  ],
+  "database/mysql/g1-local/003.main.down.sql": [
+    "database/mysql/experiments/collection/access/003.main.down.sql",
+    "5deed2aa1994ad2d9843ea24fc19fa2c9995a7e29c589232f8ac54bc93e902c3"
+  ],
+  "database/mysql/g1-local/003.main.sql": [
+    "database/mysql/experiments/collection/access/003.main.sql",
+    "1725a7010d71c9b09e351759a9ec203233862152083308ba8654c47c07e5c110"
+  ],
+  "database/mysql/g1-local/004.main.down.sql": [
+    "database/mysql/experiments/collection/access/004.main.down.sql",
+    "a51a8e11fad9456160d397ea75fe665c2554c3c50ad529f1df48cd3ad1f4f2bc"
+  ],
+  "database/mysql/g1-local/004.main.sql": [
+    "database/mysql/experiments/collection/access/004.main.sql",
+    "e83fe6ddb9c91c608cdfff27b10132a05598d1d8b5f76d1df41e1685d38f57cf"
+  ],
+  "database/mysql/g1-local/004.ods.down.sql": [
+    "database/mysql/experiments/collection/access/004.ods.down.sql",
+    "196939cc211f7ccdc25b2432e4ebf0e478449e21a8f06f3a392f8f225a6fb6ad"
+  ],
+  "database/mysql/g1-local/004.ods.sql": [
+    "database/mysql/experiments/collection/access/004.ods.sql",
+    "c8acc44dd67c235622e06601570dffe57f090b64305e2b8fb5234b7c74a14e9b"
+  ],
+  "database/mysql/g1-local/005.main.down.sql": [
+    "database/mysql/experiments/collection/access/005.main.down.sql",
+    "ae794a86ce44954ca25c61ce4b78f2d4a117d8fc8e728255f539166d2147408d"
+  ],
+  "database/mysql/g1-local/005.main.sql": [
+    "database/mysql/experiments/collection/access/005.main.sql",
+    "bf916cc44f9e062e1f879cf2279d77eaab510e94067bbb1dcf725d33ecd88a46"
+  ],
+  "database/mysql/g1-local/005.ods.down.sql": [
+    "database/mysql/experiments/collection/access/005.ods.down.sql",
+    "ea8f1cad167a6f2a7731bd21dfc4267448af7ac8a911743eacec695080bebe28"
+  ],
+  "database/mysql/g1-local/005.ods.sql": [
+    "database/mysql/experiments/collection/access/005.ods.sql",
+    "9b3ff9292d002624fa8f8658778b9f46028ee52ee821fed549286e76c51156ed"
+  ],
+  "database/mysql/g1-local/006.main.down.sql": [
+    "database/mysql/experiments/collection/access/006.main.down.sql",
+    "e660363226f2062a33c10fa40f10f92dfe93c5ea181bca5e9efe7e48e3ae2c7c"
+  ],
+  "database/mysql/g1-local/006.main.sql": [
+    "database/mysql/experiments/collection/access/006.main.sql",
+    "7781637dac2fc20a47626b4d5f11ed4c5a1ddfb28750aff7ded58102a6b67636"
+  ],
+  "database/mysql/g1-local/006.ods.down.sql": [
+    "database/mysql/experiments/collection/access/006.ods.down.sql",
+    "87dedc0c8d5d3c76afabcd68e2bd99a6730a0dccc01acf486e7264c851fb4b3d"
+  ],
+  "database/mysql/g1-local/006.ods.sql": [
+    "database/mysql/experiments/collection/access/006.ods.sql",
+    "8970cd96a8fedda62bcaacb09f6a120b0addfd8fcd2385f102dfecfaf7939607"
+  ],
+  "database/mysql/g1-local/007.main.down.sql": [
+    "database/mysql/experiments/collection/access/007.main.down.sql",
+    "21b4ad35c457c37b7cb39962ce30d30e44c628864be1a4863e77194399b263b7"
+  ],
+  "database/mysql/g1-local/007.main.sql": [
+    "database/mysql/experiments/collection/access/007.main.sql",
+    "2916978e2830583b3f05b4e2ccaa87d8dd51f13508f5ce2ab3b31aa555702e48"
+  ],
+  "database/mysql/g1-local/007.ods.down.sql": [
+    "database/mysql/experiments/collection/access/007.ods.down.sql",
+    "d878c9183f14e498c608f4c58b16488bd5c2f48ed206a43518722d0944c492f9"
+  ],
+  "database/mysql/g1-local/007.ods.sql": [
+    "database/mysql/experiments/collection/access/007.ods.sql",
+    "38c4ec1cc5884fa3e182b97e0a97091c9c61ee9ccf4deb66a2d1b4da46fc0308"
+  ],
+  "database/mysql/g1-local/008.main.down.sql": [
+    "database/mysql/experiments/collection/access/008.main.down.sql",
+    "8204cc8e11871e5bae6eec75f0ce1bb7b6922b5e5541947d98c6363080b18e24"
+  ],
+  "database/mysql/g1-local/008.main.sql": [
+    "database/mysql/experiments/collection/access/008.main.sql",
+    "d332c57d878d1cb029f9adc67a20861c5f355250f8b55c095bb4dd41aeab0079"
+  ],
+  "database/mysql/g1-local/history.fixture.sql": [
+    "database/mysql/experiments/collection/access/history.fixture.sql",
+    "3ddfa6676ac6a7d535f1ee1394dfb7e1b2da0088d77da8dfe5c1c18ca18c140d"
+  ],
+  "database/mysql/g1-local/history.sql": [
+    "database/mysql/experiments/collection/access/history.sql",
+    "c8339462de0fa5a4d4d70c50f73d959f195784d893949ea26a0c5aafee287ad8"
+  ],
+  "database/mysql/g1-local/lab-synthetic.sql": [
+    "database/mysql/experiments/collection/access/lab-synthetic.sql",
+    "df5ac697f1e6596d686238edc654010a4654536f093f03af1595ec921c80d467"
+  ],
+  "database/mysql/g1-local/main.initial.json": [
+    "database/mysql/experiments/collection/access/main.initial.json",
+    "c101e41d95656fd5c0106df7d489077fdf48c2c9415f257a483860e1de131c83"
+  ],
+  "database/mysql/g1-local/main.json": [
+    "database/mysql/experiments/collection/access/main.json",
+    "4debbf778b470e49064e5ab8e81e6d8bfba8d4223f3f800ccd28fc92764e788c"
+  ],
+  "database/mysql/g1-local/main.v2.json": [
+    "database/mysql/experiments/collection/access/main.v2.json",
+    "db6642779810200be14a1b3500054452c84b995eddb37d8a2f4ed269331f878c"
+  ],
+  "database/mysql/g1-local/main.v3.json": [
+    "database/mysql/experiments/collection/access/main.v3.json",
+    "a43f9c5101f0c0a9a7f9b2bd9b2ea6754bf8507e9bbd0b481d9207a424837093"
+  ],
+  "database/mysql/g1-local/main.v4.json": [
+    "database/mysql/experiments/collection/access/main.v4.json",
+    "fbb14bf141b4709a5858ac68e20628421793b22d1d4a09ea40de161471d497ec"
+  ],
+  "database/mysql/g1-local/main.v5.json": [
+    "database/mysql/experiments/collection/access/main.v5.json",
+    "6f3aec31a7417c05af6b3341170cd0e12252c45c20567ba7c808f9ade522944a"
+  ],
+  "database/mysql/g1-local/main.v6.json": [
+    "database/mysql/experiments/collection/access/main.v6.json",
+    "f96fb532dd994bfd216f18d5214a1d2d187dc12f4313de9ca6e6dc4f76527b4b"
+  ],
+  "database/mysql/g1-local/main.v7.json": [
+    "database/mysql/experiments/collection/access/main.v7.json",
+    "b8ebfde514d0890f88d0d0492e5825b5a9d07a1c5cda37e261466ed88dd76cb3"
+  ],
+  "database/mysql/g1-local/mirror.sql": [
+    "database/mysql/experiments/collection/access/mirror.sql",
+    "6b442bca9a2e8b93bb5cd795cf6a60806aa28f99eca1d91f980915ec18889feb"
+  ],
+  "database/mysql/g1-local/ods.initial.json": [
+    "database/mysql/experiments/collection/access/ods.initial.json",
+    "b6de8781ce91d6926de1485551b377b02bf14f54f002f2a4d2cc5e1c5cbda7f6"
+  ],
+  "database/mysql/g1-local/ods.json": [
+    "database/mysql/experiments/collection/access/ods.json",
+    "23cf2da3a994d1b5f2beee19cc0b433e8ae51052b105c9b4297b8303bed761ca"
+  ],
+  "database/mysql/g1-local/ods.v3.json": [
+    "database/mysql/experiments/collection/access/ods.v3.json",
+    "096d407b90afdf4b03eadd06e4270ef709b1da2bb8e2adcbd8803a7fead89cbf"
+  ],
+  "database/mysql/g1-local/ods.v4.json": [
+    "database/mysql/experiments/collection/access/ods.v4.json",
+    "304248566d833087542f38453b68bd79b2b5094cd3c41b98a330ce5af9193727"
+  ],
+  "database/mysql/g1-local/ods.v5.json": [
+    "database/mysql/experiments/collection/access/ods.v5.json",
+    "2d686d61f8be6566f6870e572a1975e85d0b31506ae5c012cb8653ed7d369caa"
+  ],
+  "database/mysql/g1-local/ods.v6.json": [
+    "database/mysql/experiments/collection/access/ods.v6.json",
+    "bef22bb1ffbe09d24e2f25b5e99a219e7a787b69d630d17e5ba701c4e1131103"
+  ],
+  "database/mysql/g1-local/sandbox.sql": [
+    "database/mysql/experiments/collection/access/sandbox.sql",
+    "b267f6507199e2670658723ef5419a48e410bc6ed6be4bf95258b4f341056530"
+  ],
+  "database/mysql/g1-local/verify.main.sql": [
+    "database/mysql/experiments/collection/access/verify.main.sql",
+    "e40e34ce901ed4af35734dd126b857bdb1e1a1b67d040c132289d3a51de14ab8"
+  ],
+  "database/mysql/g1-local/verify.ods.sql": [
+    "database/mysql/experiments/collection/access/verify.ods.sql",
+    "5a1987578ce7765eb600dc6cf317e17eb7038179615ec41b57b49ed10aa16744"
+  ],
+  "database/mysql/g2-main.json": [
+    "database/mysql/g2-main.json",
+    "243d19d89ef00c738036b1ce0bf1d1d000cbc5091f6478886ebfe64dcb0aaea3"
+  ],
+  "database/mysql/g2/messages.down.sql": [
+    "database/mysql/experiments/messaging/messages.down.sql",
+    "07965036c8d0426a241d7dc67efb2ee9cb6bc37b6fc23f8c0859efd145cedd9e"
+  ],
+  "database/mysql/g2/messages.sql": [
+    "database/mysql/experiments/messaging/messages.sql",
+    "7afb2843e393fb638bc829dde65eba1313ba99ff3320f71304661298873f0c8e"
+  ],
+  "database/mysql/integration01/adoption-empty-down.sql": [
+    "database/mysql/experiments/integration/adoption-empty-down.sql",
+    "bec09895e4bf724a4eb44f372c7dbec6a7bbeade22f09154d610b7cc3452a373"
+  ],
+  "database/mysql/integration01/adoption.sql": [
+    "database/mysql/experiments/integration/adoption.sql",
+    "49ba0c9513f257bf949368f431fe2e108b68f2d09189463e71e234cfeb2c03ac"
+  ],
+  "database/mysql/integration01/empty-down.sql": [
+    "database/mysql/experiments/integration/empty-down.sql",
+    "23604639d455fca82b9e5ee23da8a9a208290538b482bf0c32f397025a620f18"
+  ],
+  "database/mysql/integration01/engagement.sql": [
+    "database/mysql/experiments/integration/engagement.sql",
+    "f2f56263d37321ef978d1466bd28fa1b63d8c7211d0d2073164c25dc04b218b9"
+  ],
+  "database/mysql/integration01/mandates-empty-down.sql": [
+    "database/mysql/experiments/integration/mandates-empty-down.sql",
+    "274b802daa5b0807a9e0da28695fed01de58f4038aace42d9d816926ce8ce0b6"
+  ],
+  "database/mysql/integration01/mandates.sql": [
+    "database/mysql/experiments/integration/mandates.sql",
+    "167247df2004eeb42180d15ba9c5d8f4523347e0ea2c6278dd0468d17117119d"
+  ],
+  "database/mysql/integration01/platform.sql": [
+    "database/mysql/experiments/integration/platform.sql",
+    "66f4463c251c5570523b2db30b79eba2fed0d2c05391d981be9baeb4a3de9f90"
+  ],
+  "database/mysql/m02-local/main.down.sql": [
+    "database/mysql/experiments/marketing/design/main.down.sql",
+    "09ad06d896f0548e7c7c58fcafda4b44ac033280eeb1cb3742d7d35f5858196b"
+  ],
+  "database/mysql/m02-local/main.json": [
+    "database/mysql/experiments/marketing/design/main.json",
+    "5d0c366ae62b92b73accf37656c95ba2f5dbe5b597a4e09ccd63b793a8c7afa0"
+  ],
+  "database/mysql/m02-local/main.sql": [
+    "database/mysql/experiments/marketing/design/main.sql",
+    "4c67e262fdc07efedb654f4ed6133536c0b61658786f961f2be97cac5ffc99ed"
+  ],
+  "database/mysql/manifest.json": [
+    "database/mysql/manifest.json",
+    "e86cf9dd59eefddfc71af416c094a2834a62e4994547661c7a3159884aaa39d3"
+  ],
+  "database/mysql/mkt02-local/candidate.json": [
+    "database/mysql/experiments/membership/candidate.json",
+    "781c4f4a684b64b28409b6072350364f7c29de4547f66c76a33112d9a08ad5d3"
+  ],
+  "database/mysql/mkt02-local/down.sql": [
+    "database/mysql/experiments/membership/down.sql",
+    "d6813f532a9effd292e3715516b651ba9efb4af65de78524b159214e99c2bdc5"
+  ],
+  "database/mysql/mkt02-local/up.sql": [
+    "database/mysql/experiments/membership/up.sql",
+    "0e483a12972f9233aa10ce24a2d64055d61a7905cffb38f764f60faeb34cb93d"
+  ],
+  "database/mysql/mkt03-local/candidate.json": [
+    "database/mysql/experiments/channel/orders/candidate.json",
+    "b2363654fcb48fbd52e091ccef83523667dd806bd92ed4a64709d2adc085e214"
+  ],
+  "database/mysql/mkt03-local/down.sql": [
+    "database/mysql/experiments/channel/orders/down.sql",
+    "ad931b526dd872343e22ac45be2569249b1a58c9d82479f45861ef974f114019"
+  ],
+  "database/mysql/mkt03-local/up.sql": [
+    "database/mysql/experiments/channel/orders/up.sql",
+    "4358c94371609f532442adf9a324f5d277106bebc57c20d975a627e406314831"
+  ],
+  "database/mysql/mkt04-local/candidate.json": [
+    "database/mysql/experiments/marketing/participation/candidate.json",
+    "6a87e1cd40010bb3c6f47e9b007f5b724958e7b4058b6eb4adfd3aec163cd54f"
+  ],
+  "database/mysql/mkt04-local/check.sql": [
+    "database/mysql/experiments/marketing/participation/check.sql",
+    "9e76d50df0eee5e968b3d282ea7f64ed82f5abe845601770b10a870c0b6a7dc8"
+  ],
+  "database/mysql/mkt04-local/down.sql": [
+    "database/mysql/experiments/marketing/participation/down.sql",
+    "2993e73bca9d6574677f431fafe59ee0140fb550b6210797e122406618f67af8"
+  ],
+  "database/mysql/mkt04-local/up.sql": [
+    "database/mysql/experiments/marketing/participation/up.sql",
+    "d3d988c98e3671c3e130bf4e307860ad320921ca47fd91ef864ac944ea2e397f"
+  ],
+  "database/mysql/mkt05/20261231.705.down.sql": [
+    "database/mysql/experiments/marketing/campaign/20261231.705.down.sql",
+    "7909ca5c49c0e4f7cef897876bdb06aee4f4431e2d980f11b7564c28d10b5087"
+  ],
+  "database/mysql/mkt05/20261231.705.up.sql": [
+    "database/mysql/experiments/marketing/campaign/20261231.705.up.sql",
+    "b7745b860c28e4b7326b5e76acba85a80bd245971942503f2b3dea66141d737e"
+  ],
+  "database/mysql/mkt05/manifest.json": [
+    "database/mysql/experiments/marketing/campaign/manifest.json",
+    "a8a18756d616ad0bd9f3526a360d89337b5372da532a8a8ee73d7b5c4a5f1f79"
+  ],
+  "database/mysql/mkt05/menu.sql": [
+    "database/mysql/experiments/marketing/campaign/menu.sql",
+    "7f723e7c028a2c44c2aef3ddf7c54aa87bc0d452d2b15883e9f1e96df63dd2a6"
+  ],
+  "database/mysql/nd-product/20261231.951.check.sql": [
+    "database/mysql/experiments/product/adoption/20261231.951.check.sql",
+    "a69c94480e373085dc332c6b731a7b1c674ae8bfec3ba0adf090b1fc574a8893"
+  ],
+  "database/mysql/nd-product/20261231.951.down.sql": [
+    "database/mysql/experiments/product/adoption/20261231.951.down.sql",
+    "e7696bdb2cd15ab5ab604eb4c36b5bd219cdfef24238acd96d7b97f36840cb91"
+  ],
+  "database/mysql/nd-product/20261231.951.up.sql": [
+    "database/mysql/experiments/product/adoption/20261231.951.up.sql",
+    "681648a2050965be9f4e2c1b08e6c404d2f2116cab644b4acb605c5f4d042d26"
+  ],
+  "database/mysql/nd-product/20261231.952.check.sql": [
+    "database/mysql/experiments/product/adoption/20261231.952.check.sql",
+    "ca2f92cfeba529706cc6680869623c98c82b1964a7c68510d6c0849228764101"
+  ],
+  "database/mysql/nd-product/20261231.952.down.sql": [
+    "database/mysql/experiments/product/adoption/20261231.952.down.sql",
+    "9e24f28ee5c7b1ec9544a96daffb0146ce475c9c12605e23490c72bcbb33c3e8"
+  ],
+  "database/mysql/nd-product/20261231.952.up.sql": [
+    "database/mysql/experiments/product/adoption/20261231.952.up.sql",
+    "87255c123d897e1943a52aa5e44ff82b24be1bd7b7d2e96ebe7fc28ad593b092"
+  ],
+  "database/mysql/nd-product/manifest.json": [
+    "database/mysql/experiments/product/adoption/manifest.json",
+    "c5d912946966bb8c477b174a196caf6b65e2a3109790d676c21673cd015b7e9f"
+  ],
+  "database/mysql/nd-product/v210.json": [
+    "database/mysql/experiments/product/adoption/v210.json",
+    "4d320fb9aed24473731e10aff5071ce1e6c0de804736c3bbfca29a62b9eda0af"
+  ],
+  "database/mysql/platform02/menu.down.sql": [
+    "database/mysql/experiments/platform/menu.down.sql",
+    "8f617c1038c81d5ff03d057121bffce1cfbf432d5ad21b1a2f361782b1979ecf"
+  ],
+  "database/mysql/platform02/menu.sql": [
+    "database/mysql/experiments/platform/menu.sql",
+    "3ea57ecc0a2d6326dc658f8bee7768019e86a7e3d2e7a7ed7a4edb9b79462743"
+  ],
+  "database/mysql/pub01-main.json": [
+    "database/mysql/pub01-main.json",
+    "8dda842c54c260d5cb22e3836efe32f726298b59c4a855cbab27b840b4f8a425"
+  ],
+  "database/mysql/rollback/V20260916.002_platform_baseline_rollback.sql": [
+    "database/mysql/rollback/V20260916.002_platform_baseline_rollback.sql",
+    "a39de9b3080b1a88b25c044541fc42798292c9fb4cf7c7721d24f6c739c542c1"
+  ],
+  "database/platform02.json": [
+    "database/platform02.json",
+    "56746d39c8ceba3471b147fb2e8fa0a493a84c2b451146e4e2c3166d877c5c23"
+  ],
+  "tools/Hwjy.G2/fixtures.sql": [
+    "tools/Hwjy.G2/fixtures.sql",
+    "0593025fe2d80baa43a5964b4a01e379efee5d31fa91914ba743319d928a1993"
+  ],
+  "tools/Nanda.Segments/Lab/candidate.sql": [
+    "tools/Nanda.Segments/Lab/candidate.sql",
+    "522b4a48f267db6bbfea5e1031151c5c37cb4fb10fa7d0fc4b52659184c60ddb"
+  ],
+  "tools/data01/fixture.sql": [
+    "tools/data01/fixture.sql",
+    "7a7b58d3a4425063e55961ff9088db2e01647e07967578dca96e25e20d7282d5"
+  ],
+  "tools/m02lab/Reconcile.sql": [
+    "tools/m02lab/Reconcile.sql",
+    "dd6b792278c69212aa708785fcf6540b16001337b64781f350e042fd673c1b7c"
+  ]
+}

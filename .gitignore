@@ -462,3 +462,8 @@ secrets.*.json
 *.pfx
 *.dpapi
 *.vault
+
+# Local engineering state accidentally placed at the checkout root
+/Runtime/engineering/
+/Runtime/DevSigning/
+/tools/environment/profile.local.json

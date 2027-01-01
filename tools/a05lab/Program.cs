@@ -23,7 +23,7 @@ try
         Password=creds[role], SslMode=MySqlSslMode.Required, Pooling=false
     }.ConnectionString;
     var root = Path.GetFullPath("database/mysql");
-    var local = Path.Combine(root, "a05-local");
+    var local = Path.Combine(root, "experiments/inventory");
     string manifest = Path.Combine(local, "main.json");
     var migration = P0MigrationManifest.Load(manifest).Forward(local).Single();
     migration.ValidateRollback(local);

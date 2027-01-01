@@ -7,6 +7,10 @@ if($proof.Id -ne $p.id -or $proof.Config.Labels.'com.docker.compose.project.work
    $proof.NetworkSettings.Ports.'33307/tcp'[0].HostIp -ne '127.0.0.1' -or
    (Read-Db $p.id 'select @@server_uuid') -ne $p.serverUuid){throw 'Wrong local target'}
 function Invoke-LocalMigration([string]$file,[string]$expected){
+    $file = switch -CaseSensitive ($file) {
+        'g2/messages.sql' { 'experiments/messaging/messages.sql' }
+        default { $_ -creplace '^nd-product/', 'experiments/product/adoption/' }
+    }
     $path="database/mysql/$file"
     if((Get-FileHash $path).Hash -ne $expected){throw 'Migration changed'}
     $sql=Get-Content -Raw $path -Encoding utf8
@@ -15,7 +19,7 @@ function Invoke-LocalMigration([string]$file,[string]$expected){
     Write-Host "$file $expected"
 }
 if($V210){
- $v=Get-Content database/mysql/nd-product/v210.json|ConvertFrom-Json
+ $v=Get-Content database/mysql/experiments/product/adoption/v210.json|ConvertFrom-Json
  Invoke-LocalMigration $v.path $v.checksum
  if($Rehearse){
   Invoke-LocalMigration $v.rollbackPath $v.rollbackChecksum
@@ -24,7 +28,7 @@ if($V210){
  Invoke-LocalMigration $v.check $v.checksumCheck
  return
 }
-$history=Get-Content database/mysql/nd-product/manifest.json|ConvertFrom-Json
+$history=Get-Content database/mysql/experiments/product/adoption/manifest.json|ConvertFrom-Json
 if((Read-Db $p.id 'SELECT count(*) FROM admincore_host.pub_catalog_item') -ne '0' -or
  (Read-Db $p.id "SELECT count(*) FROM information_schema.tables WHERE table_schema='admincore_host' AND table_name IN ('mdm_nd_run','mdm_nd_history','mdm_nd_mapping')") -ne '0'){throw 'Require pristine PUB-01'}
 $g2=(Get-Content database/mysql/g2-main.json|ConvertFrom-Json).migrations[-1]

@@ -23,7 +23,7 @@ if ($Action -eq 'Accept') {
 function Install-Sandbox {
     if (!$state.source.sandbox) {
         if ((Invoke-LocalSql source "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='hwjy_nd_sandbox'") -ne '0') {throw 'Unknown source'}
-        $sql=Get-Content database/mysql/g1-local/sandbox.sql -Raw
+        $sql=Get-Content database/mysql/experiments/collection/access/sandbox.sql -Raw
         $sql+="USE hwjy_nd_sandbox;"
         for ($i=1;$i -le $Capacity;$i++) {
             $sql+="INSERT INTO SheetDetail(id,company_id,sheet_id,product_id,code,batchno,count,pack_level,pack_rate,io_time) VALUES (10000+$i,7307,1,1,'LAB-B$i','B1',1,'box','4','2026-12-01');"
@@ -33,7 +33,7 @@ function Install-Sandbox {
         Save-LocalState
     }
     if (!$state.source.mirror) {
-        Invoke-LocalSql source (Get-Content database/mysql/g1-local/mirror.sql -Raw)
+        Invoke-LocalSql source (Get-Content database/mysql/experiments/collection/access/mirror.sql -Raw)
         $state.source.mirror=$true
         Save-LocalState
     }
@@ -87,18 +87,12 @@ function Install-Sandbox {
 }
 if ($Action -eq 'Gate') {
     $proof="$runtime/../Docker/server.uuid"
-    if (!(Test-Path $proof)) {
-        $known=[IO.Path]::GetFullPath("$PSScriptRoot/../../../../Runtime/Docker/server.uuid")
-        if (!(Test-Path $known) -or (Get-Content $known -Raw).Trim() -notmatch '^[a-f0-9-]{36}$') {throw 'Missing retained server identity'}
-        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($proof)) | Out-Null
-        Copy-Item -LiteralPath $known -Destination $proof
-    }
     $compose="$runtime/../Docker/compose.yaml"
-    if (!(Test-Path $compose)) {
-        # Only copy the reviewed Compose descriptor (file references only), never the referenced secret.
-        $template=[IO.Path]::GetFullPath("$PSScriptRoot/../../../../Runtime/Docker/compose.yaml")
-        if ((Get-FileHash $template).Hash -ne 'DEE5532A5884C60A13CE35AFEE9565CE9BE6881CC69DEECF76EBDA044755DCAC') {throw 'Unknown offline descriptor'}
-        Copy-Item -LiteralPath $template -Destination $compose
+    if (!(Test-Path $proof) -or (Get-Content $proof -Raw).Trim() -notmatch '^[a-f0-9-]{36}$') {
+        throw 'Provision the retained offline identity in the dedicated runtime first'
+    }
+    if ((Get-FileHash $compose).Hash -ne 'DEE5532A5884C60A13CE35AFEE9565CE9BE6881CC69DEECF76EBDA044755DCAC') {
+        throw 'Unknown offline descriptor'
     }
     & "$PSScriptRoot/Run.ps1" -Action Gate -OfflineReference; return }
 if ((Test-Path $stateFile) -and !(Test-Path "$homeDir/sandbox.ready")) {throw 'Existing stack is not a verified G103 installation'}
@@ -123,7 +117,7 @@ if ($Action -eq 'Check') {return}
 if ($Action -eq 'Verify') {
     foreach ($server in 'ods','main') {
         $db=if ($server -eq 'ods') {'hwjy_g1_capture'} else {'hwjy_g1_main'}
-        $queries=Get-Content -LiteralPath "database/mysql/g1-local/verify.$server.sql" -Raw -Encoding UTF8
+        $queries=Get-Content -LiteralPath "database/mysql/experiments/collection/access/verify.$server.sql" -Raw -Encoding UTF8
         if ($server -eq 'main') {
             $queries+="`nSELECT 'main.editions',NOT EXISTS(SELECT 1 FROM std_nd_slice s WHERE s.row_count<>(SELECT COUNT(*) FROM std_nd_fact f WHERE f.org_id=s.org_id AND f.object_id=s.object_id AND f.scope_version_id=s.material_round));"
             $queries+="`nSELECT 'main.reuse',EXISTS(SELECT 1 FROM std_nd_slice WHERE material_round<>scope_version_id) AND NOT EXISTS(SELECT 1 FROM std_nd_slice s JOIN std_nd_fact f ON f.org_id=s.org_id AND f.object_id=s.object_id AND f.scope_version_id=s.scope_version_id WHERE s.material_round<>s.scope_version_id);"

@@ -23,6 +23,9 @@ jobs:
     name: Full Quality Gate
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      # Trusted checkpoint for schedule, dispatch and tag builds without a branch before SHA.
+      HWJY_DB_BASELINE_SHA: ${{ vars.HWJY_DB_BASELINE_SHA }}
     defaults:
       run:
         shell: pwsh
@@ -30,6 +33,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: ui/zhontai.ui.admin.vue3/pnpm-lock.yaml
+      - name: Check engineering conventions and registry
+        run: python -B tools/quality/engineering.py
+      - name: Verify migration history against the event baseline
+        run: ./tools/database.ps1 validate -Integration
       - name: Select verification scope
         id: plan
         env:
@@ -39,20 +60,6 @@ jobs:
         if: steps.plan.outputs.mode == 'full' && steps.plan.outputs.routing_tests == 'true'
         id: routing
         run: ./tools/test-quality-gate-plan.ps1
-      - uses: actions/setup-dotnet@v4
-        if: (steps.plan.outputs.mode == 'full' || steps.plan.outputs.mode == 'backend')
-        with:
-          dotnet-version: 10.0.x
-      - uses: pnpm/action-setup@v4
-        if: (steps.plan.outputs.mode == 'full' || steps.plan.outputs.mode == 'frontend')
-        with:
-          version: 11.25.0
-      - uses: actions/setup-node@v4
-        if: (steps.plan.outputs.mode == 'full' || steps.plan.outputs.mode == 'frontend')
-        with:
-          node-version: '24'
-          cache: pnpm
-          cache-dependency-path: ui/zhontai.ui.admin.vue3/pnpm-lock.yaml
       - name: Cache NuGet packages
         if: (steps.plan.outputs.mode == 'full' || steps.plan.outputs.mode == 'backend')
         uses: actions/cache@v4

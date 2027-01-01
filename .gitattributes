@@ -6,7 +6,7 @@
 
 # Migration manifests hash exact SQL bytes. Preserve approved artifacts on checkout
 # and commit, including existing mixed line endings; never normalize these files.
-/database/code-trace/*.sql -text
+/database/maintenance/**/*.sql -text
 /database/mysql/**/*.sql -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 
 ###############################################################################
@@ -69,14 +69,14 @@
 #*.RTF   diff=astextplain
 
 # Preserve the reviewed mixed / CRLF files without conversion.
-/database/code-trace/candidate.json -text
+/database/mysql/experiments/traceability/candidate.json -text
 /database/i01-a03.json -text
 /database/i01-a04.json -text
 /database/i01-a05.json -text
 /database/i01-a06.json -text
 /database/mysql/a04-main.json -text
-/database/mysql/a05-local/main.json -text
-/database/mysql/m02-local/main.json -text
+/database/mysql/experiments/inventory/main.json -text
+/database/mysql/experiments/marketing/design/main.json -text
 /src/modules/admin/ZhonTai.Admin.Host/TrialModules.cs -text
 /src/modules/admin/ZhonTai.Admin.Tests/CampaignDesign/PreviewRiskTests.cs -text
 /src/modules/admin/ZhonTai.Admin.Tests/Stocktake/A05.contract.json -text
@@ -168,7 +168,7 @@
 /ui/zhontai.ui.admin.vue3/tests/auth-session.test.mjs -text
 
 # Preserve exact bytes of reviewed migration inputs, sources and test fixtures.
-/database/mysql/mkt02-local/candidate.json -text
+/database/mysql/experiments/membership/candidate.json -text
 /src/modules/admin/ZhonTai.Admin.Tests/Data01Tests.cs -text
 /src/modules/company/HWJY.Data.Contracts/Data01.cs -text
 /src/modules/company/HWJY.Marketing.Tests/ChannelTests.cs -text

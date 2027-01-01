@@ -26,8 +26,8 @@ try {
         Start-Sleep 1
     }
     if($i -eq 35){throw 'History not ready'}
-    Invoke-HistorySql (Get-Content database/mysql/g1-local/history.sql -Raw)
-    Invoke-HistorySql (Get-Content database/mysql/g1-local/history.fixture.sql -Raw)
+    Invoke-HistorySql (Get-Content database/mysql/experiments/collection/access/history.sql -Raw)
+    Invoke-HistorySql (Get-Content database/mysql/experiments/collection/access/history.fixture.sql -Raw)
     $shape=Invoke-HistorySql "SELECT COUNT(DISTINCT TABLE_NAME),COUNT(*),(SELECT COUNT(DISTINCT TABLE_NAME,INDEX_NAME) FROM information_schema.statistics WHERE TABLE_SCHEMA='hwjy_nd_history') FROM information_schema.columns WHERE TABLE_SCHEMA='hwjy_nd_history'"
     if($shape -ne "40`t516`t84"){throw 'History structure mismatch'}
     Write-Host "History $uuid $shape"

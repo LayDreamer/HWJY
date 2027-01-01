@@ -1,0 +1,8 @@
+-- 迁移版本 {version} · 业务模块 {module} · 关联任务 {task}
+-- 变更目的 新增 {name} 表 · 目标数据库 {database} · 环境 {profile}
+-- 前置条件 已核准 {previous} · 影响范围 单库新表，不写旧数据
+-- 执行说明 仅通过 database.ps1，先 plan 再 upgrade
+-- 数据风险 高风险 DDL 隐式提交及元数据锁，停写后操作
+-- 验证方法 verify 核对表、主键与历史摘要
+-- 回退或补偿 高风险 DROP，仅末版空表可退，有数据时保留并前向补偿
+{statement}

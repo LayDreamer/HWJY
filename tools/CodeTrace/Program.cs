@@ -51,7 +51,7 @@ foreach (var target in new[] { "ct_main", "ct_log" })
         if (Scalar("SELECT COUNT(*) FROM base_role WHERE Id=73031011")=="0")
         {
             using var tx = db.BeginTransaction();
-            var sql = File.ReadAllText(Path.Combine(manifestRoot,"code-trace/lab.sql"));
+            var sql = File.ReadAllText(Path.Combine(manifestRoot,"mysql/experiments/traceability/lab.sql"));
             new MySqlCommand(sql,db,tx).ExecuteNonQuery();
             long id = 73031400;
             foreach (var name in new[]{"ctalpha","ctbeta","ctgamma","ctreader","ctother"})

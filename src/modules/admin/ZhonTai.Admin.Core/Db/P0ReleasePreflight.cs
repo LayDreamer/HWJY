@@ -76,7 +76,7 @@ public static class P0ReleasePreflight
         }
         var expected = Read(path, trial).ToList();
         if (profile == "main.v7.json")
-            expected.InsertRange(0, Read(Path.Combine(Path.GetDirectoryName(path)!, "..", "dev-main.json")));
+            expected.InsertRange(0, Read(Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileName(Path.GetDirectoryName(path)) == "access" ? "../../.." : "..", "dev-main.json")));
 
         if (Count("select count(*) from information_schema.tables where table_schema=database() and table_name='p0_schema_migration' and table_type='BASE TABLE'") == 0)
         {
@@ -102,6 +102,21 @@ public static class P0ReleasePreflight
         }
         var complete = applied.Count == expected.Count;
         Require(applied.Count > 0 && (complete || expected[applied.Count - 1].Version == approvedPrefix), "unapproved prefix");
+        CheckObjects(session, profile, applied);
+        return complete ? "Complete" : "Prefix";
+    }
+
+    public static void CheckObjects(MySqlConnection session, string profile, IReadOnlySet<string> applied)
+    {
+        static void Require(bool ok, string reason)
+        {
+            if (!ok) throw new InvalidOperationException("Release preflight rejected: " + reason);
+        }
+        long Count(string sql)
+        {
+            using var query = new MySqlCommand(sql, session);
+            return Convert.ToInt64(query.ExecuteScalar());
+        }
         void Tables(params string[] names)
         {
             foreach (var name in names)
@@ -151,8 +166,6 @@ public static class P0ReleasePreflight
             Tables("int_source_object", "int_checkpoint", "int_run", "ods_batch", "ods_stage", "ods_observation", "int_projection_work");
             Require(Count("select count(*) from int_checkpoint where source_object_id=0 and scope_key='CENTER'") == 1, "ODS checkpoint");
         }
-        return complete ? "Complete" : "Prefix";
-
         void CheckMenu(long key, string module, int size)
         {
             Require(Count($"select count(*) from base_view v join base_permission p on p.ViewId=v.Id where v.Id={key+1} and v.ParentId=161227168432197 and p.Id={key+10} and p.ParentId=161227168763974 and v.IsDeleted=0 and p.IsDeleted=0") == 1 &&

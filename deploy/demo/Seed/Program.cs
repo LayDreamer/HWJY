@@ -62,7 +62,7 @@ foreach(var log in new[]{true,false}){
     using var probe=new MySqlCommand("SELECT COUNT(*) FROM base_user WHERE UserName=@name",db,tx);
     probe.Parameters.AddWithValue("@name",name);
     if(Convert.ToInt64(probe.ExecuteScalar())!=0)continue;
-    if(kind=="A03") new MySqlCommand(File.ReadAllText("database/code-trace/lab.sql"),db,tx).ExecuteNonQuery();
+    if(kind=="A03") new MySqlCommand(File.ReadAllText("database/mysql/experiments/traceability/lab.sql"),db,tx).ExecuteNonQuery();
     using var command=new MySqlCommand(Get("seed")+"""
         INSERT INTO base_user(Id,TenantId,UserName,Name,Avatar,Password,PasswordEncryptType,OrgId,Type,Enabled,IsDeleted)
         VALUES(@uid,0,@name,'本地模拟办理员','/g1-local-avatar.svg',@hash,1,@org,1,1,0);

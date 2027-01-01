@@ -1,6 +1,16 @@
-# HWJY 管理系统
+# 汉武数智运营平台 · HWJY
 
-HWJY 是基于 .NET 10 和 Vue 3 的后台管理系统，提供 API、认证授权、数据初始化和接口文档。后端入口和前端目录见下方目录说明。
+从[新成员手册和速查表](tools/development/README.md)开始。使用 Windows、PowerShell 7.5+、Python 3.12+、Git、.NET 10、Node 24 与 pnpm 11.25.0。运行 `./tools/hwjy.ps1 doctor`，按[工具登记表](tools/README.md)选择入口，提交前核对[测试矩阵](tools/testing/README.md)、[质量门禁](tools/QUALITY-GATE.md)和[数据库约束](database/README.md)。
+
+.NET 10 的 Admin.Core Host 负责组合模块。FreeSql 访问 MySQL，Worker 与 API 复用宿主。Vue 3、Element Plus 和 TypeScript 通过 API 消费数据。跨模块走公开 Contracts，long ID 使用字符串。新增功能要同步维护权限、配置、文档和测试，禁止启动时迁移、跨树共享写入或引入个人路径。
+
+|源码位置|可核查的范围|使用边界|
+|---|---|---|
+|src/modules/company/Hwjy.Public 与 Hwjy.G0|商品目录、基础服务及工程验证切片|目录采用不能推导可用瓶数或权益|
+|src/modules/company/HWJY.Data 与 src/collectors|单位审核、映射、批次治理、离线采集与独立 Agent|Mock 只用合成来源。现场五源连通与授权单独验收|
+|src/modules/company/HWJY.Marketing|渠道、库存盘点、活动配置、会员权益、码追溯|存在受开关控制的试验和样本路径。正式投放、兑付与库存写入未在此交付|
+|src/modules/company/Hwjy.Messaging|事务消息与消费者|真实外部交付及生产部署需专项验收|
+|deploy、.github、tools|试装模板、CI 与工程脚本|业务试验、安装恢复和日常入口分开。仓外 Runtime、Temp、Worktrees、受控 docs 的约定见手册|
 
 ## 当前范围
 
@@ -25,7 +35,7 @@ src/
   modules/admin/ZhonTai.Admin.Tests/  xUnit 测试
   platform/                           公共平台能力
   gateways/                           独立网关工程
-  modules/company/                    业务扩展约定
+  modules/company/                    数据、公共、营销、可靠消息与公开契约
 ui/zhontai.ui.admin.vue3/             Vue 3 管理前端
 database/                              MySQL 发布物及迁移清单
 ```
@@ -51,7 +61,9 @@ pwsh -NoProfile -Command '$PSVersionTable.PSVersion'
 
 `ConfigCenter` 按“基础 `名称.json` → 当前环境的 `名称.环境名.json`”顺序加载，不读取其他环境后缀文件；同一层按文件名排序，当前环境值优先。Development 宿主随后读取当前进程的 `DbConfig__ConnectionString` 和 `DbConfig__Dbs__0__ConnectionString`，分别覆盖主库和日志库连接串。这两条额外覆盖仅在 Development 生效；Production 和隔离验收环境应提供各自的显式配置。开发连接示例没有密码，不能代替实际开发凭据；不要把真实凭据写入源码、README 或 `launchSettings.json`。
 
-## 启动后端
+## 已配好开发库时启动后端
+
+以下旧入口仅供明确授权的开发环境使用。隔离工作树先按新成员手册准备会话，不接受默认开发库回退。
 
 在 `HWJY` 仓库根目录的 PowerShell 7 终端使用统一的日常启动入口：
 
@@ -156,12 +168,12 @@ pnpm build
 
 `database/mysql/manifest.json` 是 MySQL 正向发布清单；`database/README.md` 说明了校验、锁定和回滚约束。该目录中的发布物面向显式指定的隔离数据库；Development 日常启动只连接已准备好的开发库，不自动执行发布或迁移。
 
-MySQL 发布使用 `tools/AdminCore.P0.Release`。默认显示帮助，`plan` 和 `verify` 只读；`apply`、`rollback`、`recover` 必须带 `--confirm`，连接串仅从 `ADMINCORE_RELEASE_MYSQL` 或显式 `--connection` 读取且不会被输出：
+数据库操作统一从 [数据库导航](database/README.md) 进入。离线运行以下命令，连接操作、历史清单、分库及回退边界见[手册](database/OPERATIONS.md)。工具沿用 AdminCore.P0.Release，拒绝在命令行传入凭据。
 
-```powershell
-dotnet run --project tools/AdminCore.P0.Release -- plan
-dotnet run --project tools/AdminCore.P0.Release -- apply --confirm
-```
+~~~powershell
+pwsh -NoProfile -File tools/database.ps1 list
+pwsh -NoProfile -File tools/database.ps1 validate
+~~~
 
 完整隔离 MySQL 验收使用 `pwsh -NoProfile -File tools/run-p0-gate.ps1 -Mode Full`，入口自动创建并停止独立的 `127.0.0.1:33306` 实例，使用专用账号和四个全新验收库，不需要手工设置连接串。测试在连接前拒绝 3306，并核对服务端端口、实例 UUID 和数据目录，避免连接或修改本机已有数据库。运行参数见 [质量 Gate 说明](tools/QUALITY-GATE.md)。
 
@@ -171,7 +183,8 @@ dotnet run --project tools/AdminCore.P0.Release -- apply --confirm
 仅用于开发。签名仍开启。Windows 在新的私有目录生成一次独立开发签名，勿使用生产签名。PowerShell 7 从检出根目录运行下面的命令。目录的父级必须已存在。
 
 ~~~powershell
-. ./tools/New-DevSigning.ps1 -OutputDirectory (Join-Path (Split-Path (Get-Location).Path) 'DevSigning')
+New-Item -ItemType Directory -Path ../Runtime -Force
+. ./tools/New-DevSigning.ps1 -OutputDirectory (Join-Path (Resolve-Path ../Runtime) DevSigning)
 dotnet build src/ZhonTai.sln -c Release
 ~~~
 

@@ -16,7 +16,7 @@ let id,net,host
 const sql=(input,silent=false)=>docker(['exec','-i','-e','MYSQL_PWD',id,'mysql','--default-character-set=utf8mb4','-BNr'],input,silent)
 const read=file=>fs.readFileSync(file,'utf8')
 const tables='mdm_d01_scope mdm_d01_rule std_d01_audit std_d01_fact dq_d01_case std_d01_check'.split(' ')
-const up=read('database/mysql/data01/candidate.sql')
+const up=read('database/mysql/experiments/governance/mapping/candidate.sql')
 function migrate(schema,down=false){
  assert(['data01_main','data01_restore'].includes(schema))
  const prefix='USE '+schema+';\n'
@@ -26,11 +26,11 @@ function migrate(schema,down=false){
    if(!down)return 'present'
    assert.equal(sql(prefix+'SELECT '+tables.map(t=>'(SELECT COUNT(*) FROM '+t+')').join('+')),'0')
  } else assert.equal(sql(prefix+"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('dq_issue','std_projection_applied','pub_worker_lease')"),'3')
- sql(prefix+(down?read('database/mysql/data01/down.sql'):up))
+ sql(prefix+(down?read('database/mysql/experiments/governance/mapping/down.sql'):up))
  return down?'empty':'created'
 }
 function fixture(){
- const extract=(which,table)=>read('database/mysql/g1-local/001.'+which+'.sql').match(new RegExp('CREATE TABLE '+table+' [^;]+;'))[0]
+ const extract=(which,table)=>read('database/mysql/experiments/collection/access/001.'+which+'.sql').match(new RegExp('CREATE TABLE '+table+' [^;]+;'))[0]
  const main=['pub_worker_lease','dq_issue','std_projection_applied'].map(t=>extract('main',t)).join('\n')
  sql("CREATE DATABASE data01_main COLLATE utf8mb4_0900_bin;CREATE DATABASE data01_ods COLLATE utf8mb4_0900_bin;USE data01_main;"+main+
  "INSERT INTO pub_worker_lease(resource_key) VALUES ('goods');USE data01_ods;\n"+read('tools/data01/fixture.sql'))
@@ -39,7 +39,7 @@ function fixture(){
  console.log('migration preflight up repeat down up repeat',digest(up),digest(schema))
  sql("CREATE USER 'g1_def'@'%' ACCOUNT LOCK;GRANT SELECT,INSERT,UPDATE,EXECUTE ON data01_ods.* TO 'g1_def'@'%';")
  for(const migration of ['001','002','004','005','006','007']){
-   const file=read('database/mysql/g1-local/'+migration+'.ods.sql')
+   const file=read('database/mysql/experiments/collection/access/'+migration+'.ods.sql')
    const ddl=file.replace(/CREATE DEFINER=[^\n]+ PROCEDURE [\s\S]*?\nEND;/g,p=>'\nDELIMITER $$\n'+p.slice(0,-1)+'$$\nDELIMITER ;\n')
    sql('USE data01_ods;\n'+ddl)
  }

@@ -1,6 +1,8 @@
 if (!$env:HWJY_ND_TASK_ROOT -or !(Test-Path -LiteralPath $env:HWJY_ND_TASK_ROOT -PathType Container)) {throw 'Dedicated task root required'}
 # Synthetic-only G1 + G2 fault test. Run in pwsh from this task's Source.
 . ./deploy/dev/common.ps1
+$ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$true
 if ($root -ne ([IO.Path]::GetFullPath((Join-Path $env:HWJY_ND_TASK_ROOT 'Source')))){throw 'Task root required'}
 dotnet build tools/ndproduct/Faults -c Release --nologo -v:q
 $project="hwjyndfault$([guid]::NewGuid().ToString('N'))"
@@ -26,7 +28,7 @@ try {
  . ./tools/ndproduct/ods-schema.ps1
  $val=[IO.File]::ReadAllText("$env:TEST_SECRETS/nd_fault")
  try {Read-Db $proof.id "CREATE DATABASE nd_synthetic; CREATE USER 'nd_fault'@'%' IDENTIFIED BY '$val' REQUIRE SSL; GRANT SELECT,INSERT,UPDATE ON ``nd\_synthetic``.* TO 'nd_fault'@'%';" 2>$null} catch { throw 'Synthetic initialization failed' }
- foreach($file in 'dev/pub01.sql','nd-product/20261231.951.up.sql','g2/messages.sql'){
+ foreach($file in 'dev/pub01.sql','experiments/product/adoption/20261231.951.up.sql','experiments/messaging/messages.sql'){
     $schema=(Get-Content "database/mysql/$file" -Raw -Encoding utf8).Split('START TRANSACTION;')[0]
     Read-Db $proof.id ("USE nd_synthetic;`n"+$schema)
  }

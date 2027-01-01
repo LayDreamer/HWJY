@@ -1,0 +1,14 @@
+HWJY 工程助手 | Windows PowerShell 7.5+ | 在仓库运行 pwsh -File tools/hwjy.ps1 <命令>
+help                         只读帮助
+doctor / status              只读环境诊断、工作树、隔离资源及端口
+start / stop / restart       -Target All|Api|Frontend|Worker，仅管理本树记录。会启停进程
+build                        -Target All|Api|Frontend|Worker|Tools，Release 写入本树
+test                         -Mode Local|Backend|Frontend|Special|Full|Database|Integration|Browser
+check                        不传参数为 Local，-Base <当前 develop 完整 SHA> 为严格整合。缺少基线阻断
+clean -WhatIf                默认预览。-ConfirmClean 确认逐文件删除本树登记的可再生输出
+database                     help/list/validate/status/plan/verify/new/init/upgrade/rollback/recover，同树转发具名参数或 -DatabaseArgs 数组。写库另行授权
+示例 pwsh -NoProfile -File tools/hwjy.ps1 test -Mode Local
+示例 pwsh -NoProfile -File tools/hwjy.ps1 start -Target Api -RuntimeRoot <本树专属绝对路径>
+后端需先 build，进入 tools/development/session.ps1 管理的隔离环境。禁止接真实系统。
+Full、Database、Integration 和 session 会创建一次性 MySQL，需隔离验收授权及空闲 33306。
+Browser 为离线页面烟测，需本机浏览器和 playwright-core。详见 tools/README.md。

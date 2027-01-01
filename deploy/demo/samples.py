@@ -4,8 +4,8 @@ def link():
     account('link','link_app',pwd('link_app'))
     grant('link','hwjy_i01','link_app','SELECT')
     def do(stmt):return script('link','hwjy_i01',stmt)
-    if not exists('link','hwjy_i01','mkt_cd_head'):do(file('m02-local/main.sql').split('START TRANSACTION;')[0])
-    for name,table in [('g2/messages','pub_outbox'),('mkt02-local/up','mkt02_member'),('integration01/engagement','mkt_link_scope'),('integration01/adoption','mkt_link_feed')]:
+    if not exists('link','hwjy_i01','mkt_cd_head'):do(file('experiments/marketing/design/main.sql').split('START TRANSACTION;')[0])
+    for name,table in [('experiments/messaging/messages','pub_outbox'),('experiments/membership/up','mkt02_member'),('experiments/integration/engagement','mkt_link_scope'),('experiments/integration/adoption','mkt_link_feed')]:
         feature('link','hwjy_i01',name+'.sql',table)
     if do('SELECT COUNT(*) FROM mkt_link_scope')=='0':
         do("""START TRANSACTION;
@@ -18,10 +18,10 @@ def feed():
     db('feed','collect02_main')
     def do(stmt):return script('feed','collect02_main',stmt)
     if not exists('feed','collect02_main','dq_issue'):
-        ddl=file('g1-local/001.main.sql')
+        ddl=file('experiments/collection/access/001.main.sql')
         do(ddl[ddl.index('CREATE TABLE dq_issue'):].split('START TRANSACTION')[0])
-    feature('feed','collect02_main','data01/candidate.sql','mdm_d01_scope')
-    feature('feed','collect02_main','collect02/main.up.sql','int_c02_access')
+    feature('feed','collect02_main','experiments/governance/mapping/candidate.sql','mdm_d01_scope')
+    feature('feed','collect02_main','experiments/collection/connectors/main.up.sql','int_c02_access')
     for user in ['i02_feed','i02_worker']:account('feed',user,pwd(user))
     grant('feed','collect02_main','i02_worker','SELECT')
     for user,tables in [('i02_worker','mdm_d01_scope mdm_d01_rule std_d01_audit std_projection_applied std_d01_fact dq_d01_case dq_issue std_c02_batch std_c02_line'),('i02_feed','std_c02_cursor std_c02_receipt')]:
@@ -40,14 +40,14 @@ def governance():
     server='work'
     for schema in ('data01_main','data01_ods'):db(server,schema)
     if not exists(server,'data01_main','dq_issue'):
-        ddl=file('g1-local/001.main.sql')
+        ddl=file('experiments/collection/access/001.main.sql')
         script(server,'data01_main','\n'.join(re.search('CREATE TABLE '+t+' [^;]+;',ddl).group(0) for t in ['pub_worker_lease','dq_issue','std_projection_applied'])+"INSERT INTO pub_worker_lease(resource_key) VALUES ('goods');")
-    feature(server,'data01_main','data01/candidate.sql','mdm_d01_scope')
+    feature(server,'data01_main','experiments/governance/mapping/candidate.sql','mdm_d01_scope')
     if not exists(server,'data01_ods','lab_publication'):script(server,'data01_ods',read('tools/data01/fixture.sql'))
     sql(server,"CREATE USER IF NOT EXISTS 'g1_def'@'%' ACCOUNT LOCK; GRANT SELECT,INSERT,UPDATE,EXECUTE ON data01_ods.* TO 'g1_def'@'%';")
     if not exists(server,'data01_ods','int_projection_work'):
         for version in ('001','002','004','005','006','007'):
-            ddl=file('g1-local/'+version+'.ods.sql')
+            ddl=file('experiments/collection/access/'+version+'.ods.sql')
             script(server,'data01_ods','\n'+re.sub(r'CREATE DEFINER=[^\n]+ PROCEDURE [\s\S]*?\nEND;',lambda m:'\nDELIMITER $$\n'+m[0][:-1]+'$$\nDELIMITER ;\n',ddl))
     account(server,'data01',pwd('data01'))
     grant(server,'data01_main','data01','SELECT,INSERT,UPDATE')

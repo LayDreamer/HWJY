@@ -14,7 +14,7 @@ if(rt.Approval!="TLS-REHEARSAL" || raw.Connections.Any(b=>b.Host!="127.0.0.1") |
    cfg.Main!="hw_main" || cfg.Ods!="hw_ods" || cfg.Log!="hw_log" || cfg.Org!=726122800001001L)
     throw new InvalidDataException();
 var root=Path.GetFullPath("database/mysql");
-var local=Path.Combine(root,"g1-local");
+var local=Path.Combine(root,"experiments/collection/access");
 string Admin(string db)
 {
     var cs=new MySqlConnectionStringBuilder(db==cfg.Ods?rt.Connection(db,"g1_ods_query"):rt.Connection(cfg.Main,"g1_query")){

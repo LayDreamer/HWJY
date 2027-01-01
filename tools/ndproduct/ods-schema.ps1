@@ -1,4 +1,5 @@
 docker cp "$($proof.id):/var/lib/mysql/ca.pem" "$state/ods/ca.pem"
+if($LASTEXITCODE){throw 'ODS CA copy failed'}
 $sql="CREATE DATABASE IF NOT EXISTS nd_product_ods CHARACTER SET utf8mb4 COLLATE utf8mb4_bin; USE nd_product_ods; CREATE USER IF NOT EXISTS 'g1_def'@'%' ACCOUNT LOCK; GRANT SELECT,INSERT,UPDATE,EXECUTE ON ``nd\_product\_ods``.* TO 'g1_def'@'%';"
 foreach($key in 'nd_runner','nd_project','nd_center'){
     $val=[IO.File]::ReadAllText("$env:TEST_SECRETS/$key")
@@ -6,7 +7,7 @@ foreach($key in 'nd_runner','nd_project','nd_center'){
 }
 try {Read-Db $proof.id $sql 2>$null} catch {throw 'Initialization stopped'}
 foreach($n in '001','002','004','005','006','007'){
-    $path="database/mysql/g1-local/$n.ods.sql"
+    $path="database/mysql/experiments/collection/access/$n.ods.sql"
     $body=Get-Content -Raw $path
     $body=$body -replace '(?m)^CREATE DEFINER=(.+?) PROCEDURE','DELIMITER //`nCREATE DEFINER=$1 PROCEDURE' -replace '(?m)^END;\r?$','END//`nDELIMITER ;'
     Read-Db $proof.id ("USE nd_product_ods;`n"+$body.Replace('`n',"`n"))

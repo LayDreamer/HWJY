@@ -37,7 +37,7 @@ public sealed class NdIntakeTests
             SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=database() AND table_name IN
             ('pub_catalog_item','pub_catalog_audit','mdm_nd_run','mdm_nd_mapping','mdm_nd_history')
             """));
-        new MySqlCommand(Ddl("dev/pub01.sql")+Ddl("nd-product/20261231.951.up.sql"),db).ExecuteNonQuery();
+        new MySqlCommand(Ddl("dev/pub01.sql")+Ddl("experiments/product/adoption/20261231.951.up.sql"),db).ExecuteNonQuery();
         try{
             var governance=new NdProducts();var writer=new CatalogIntake();
             static (ProductSource,string,string) Line(int id,string pure,int deleted=0)

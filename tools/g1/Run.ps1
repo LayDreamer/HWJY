@@ -88,7 +88,7 @@ try {
     function Test-CollectionLedgers {
         foreach ($server in 'ods','main') {
             $db=if ($server -eq 'ods') {'hwjy_g1_capture'} else {'hwjy_g1_main'}
-            $queries=Get-Content -LiteralPath "database/mysql/g1-local/verify.$server.sql" -Raw -Encoding UTF8
+            $queries=Get-Content -LiteralPath "database/mysql/experiments/collection/access/verify.$server.sql" -Raw -Encoding UTF8
             $checks=@(Invoke-LocalSql $server $queries g1_migrate $db)
             if ($checks.Count -ne @($queries -split "`n" | Where-Object { $_ -cmatch '^SELECT ' }).Count) { throw "Incomplete $server verification" }
             foreach ($check in $checks) {

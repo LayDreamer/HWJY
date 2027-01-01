@@ -1,6 +1,7 @@
 using MySqlConnector;
 using ZhonTai.Admin.Core.Db;
 
+if (args.FirstOrDefault() == "managed") return ManagedRelease.Run(args[1..]);
 return await P0ReleaseCommand.RunAsync(args);
 
 internal static class P0ReleaseCommand
@@ -36,10 +37,15 @@ internal static class P0ReleaseCommand
             return Task.FromResult(2);
         }
 
-        var connection = ReadOption(args, "--connection") ?? Environment.GetEnvironmentVariable(ConnectionVariable);
+        if (args.Contains("--connection", StringComparer.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine("Use process injection only.");
+            return Task.FromResult(2);
+        }
+        var connection = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connection))
         {
-            Console.Error.WriteLine($"ERROR: {action} requires --connection or {ConnectionVariable}.");
+            Console.Error.WriteLine($"ERROR: {action} requires {ConnectionVariable}.");
             return Task.FromResult(2);
         }
 
@@ -51,8 +57,19 @@ internal static class P0ReleaseCommand
             if (!File.Exists(manifestPath)) throw new FileNotFoundException("P0 migration manifest was not found.");
             var manifestRoot = Path.GetDirectoryName(manifestPath) ?? throw new InvalidOperationException("P0 migration manifest has no parent directory.");
             _ = P0MigrationManifest.Load(manifestPath).Forward(manifestRoot);
-            var database = new MySqlConnectionStringBuilder(connection).Database;
-            Console.WriteLine($"action={action}; target={(string.IsNullOrWhiteSpace(database) ? "configured-mysql" : database)}");
+            if (sensitiveAction)
+            {
+                var mode = action == "apply" ? ReadOption(args, "--mode") : action;
+                if (action == "apply" && mode is not ("init" or "upgrade") ||
+                    ReadOption(args, "--database") is not string target ||
+                    ReadOption(args, "--profile") is not string profile)
+                {
+                    Console.Error.WriteLine("Use database.ps1 with an explicit profile, database and action.");
+                    return Task.FromResult(2);
+                }
+                return Task.FromResult(ManagedRelease.Run([mode!, profile, target, version ?? "-", "yes",
+                    args.Contains("--allow-experiment") ? "yes" : "no"], manifestPath));
+            }
 
             var executor = new P0MigrationExecutor(connection, manifestRoot);
             switch (action)
@@ -77,25 +94,13 @@ internal static class P0ReleaseCommand
                     executor.Verify(manifestPath);
                     Console.WriteLine("status=verified");
                     break;
-                case "apply":
-                    var result = executor.Apply(manifestPath, Environment.UserName);
-                    Console.WriteLine($"target={result.TargetVersion}; applied={string.Join(',', result.AppliedVersions)}; lock=released; status={(result.AlreadyApplied ? "already-applied" : "applied")}");
-                    break;
-                case "rollback":
-                    executor.Rollback(manifestPath, version!, Environment.UserName);
-                    Console.WriteLine($"target={version}; lock=released; status=rolled-back");
-                    break;
-                case "recover":
-                    executor.Recover(manifestPath, version!, Environment.UserName);
-                    Console.WriteLine($"target={version}; lock=released; status=recovered");
-                    break;
             }
             return Task.FromResult(0);
         }
         catch (Exception exception)
         {
             Console.Error.WriteLine(action == "preflight" ? $"Preflight rejected ({exception.GetType().Name})." :
-                $"ERROR: {Redact(exception.Message, connection)}");
+                $"ERROR: {exception.GetType().Name}");
             return Task.FromResult(1);
         }
     }
@@ -119,13 +124,11 @@ internal static class P0ReleaseCommand
         return Path.Combine(Directory.GetCurrentDirectory(), "database", "mysql", "manifest.json");
     }
 
-    private static string Redact(string message, string connection) => message.Replace(connection, "[redacted]", StringComparison.Ordinal);
-
     private static void PrintHelp()
     {
         Console.WriteLine("Admin.Core P0 release tool (read-only by default)");
         Console.WriteLine("Commands: preflight --server-uuid UUID --database NAME --account USER@HOST [--approved-prefix VERSION] | plan | verify | apply --confirm | rollback --version <version> --confirm | recover --version <version> --confirm");
-        Console.WriteLine($"Connection: --connection <value> or {ConnectionVariable}; no connection value is printed.");
-        Console.WriteLine("Optional: --manifest <path>");
+        Console.WriteLine($"Process variable: {ConnectionVariable}; no connection value is printed.");
+        Console.WriteLine("Optional: --manifest <path>. Writes also require --profile NAME --database NAME and apply requires --mode init|upgrade. Prefer tools/database.ps1.");
     }
 }

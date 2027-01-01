@@ -29,7 +29,7 @@ profiles={
 'A05':('work','admincore_host','admincore_host_log','a05','database/i01-channel.json','owner',850803000000000001,850802000000000001,850804000000000001,42030,'p.Id BETWEEN 850800000000000001 AND 850800000000000008'),
 'A06':('work','hwjy_m02_main','hwjy_m02_log','m02','database/i01-a06.json','editor',730602000000021,730602000000001,730602000000011,42040,'0'),
 'PUB':('db','admincore_host','admincore_host_log','hwjy','database/mysql/pub01-main.json','catalogdemo',726122930990011,189097691009093,726122930990021,42050,'p.Id BETWEEN 726122930100010 AND 726122930100027'),
-'G1':('g1main','hwjy_g1_main','hwjy_g1_log','g1','database/mysql/g1-local/main.v7.json','operator',726122800002001,726122800001001,726122800001003,18492,'0')}
+'G1':('g1main','hwjy_g1_main','hwjy_g1_log','g1','database/mysql/experiments/collection/access/main.v7.json','operator',726122800002001,726122800001001,726122800001003,18492,'0')}
 def pwd(name):return key('g1/'+name+'.key') if name.startswith('g1_') else key('private/'+name)
 def seed(kind):
     server,main,log,prefix,manifest,actor,uid,org,role,port,grants=profiles[kind]
@@ -51,8 +51,8 @@ def seed(kind):
     print(execedge(['dotnet','/seed/Seed.dll','install'],json.dumps(conf)))
     sql(server,f"GRANT UPDATE ON {main}.base_user TO '{a}'@'%';")
     if kind=='A05':
-        for path,table in [('integration01/mandates.sql','mkt_link_mandate'),('mkt03-local/up.sql','mkt_m03_order')]:feature(server,main,path,table)
-        for path,num in [('integration01/platform.sql',850816000000000001),('platform02/menu.sql',850820000000000001)]:
+        for path,table in [('experiments/integration/mandates.sql','mkt_link_mandate'),('experiments/channel/orders/up.sql','mkt_m03_order')]:feature(server,main,path,table)
+        for path,num in [('experiments/integration/platform.sql',850816000000000001),('experiments/platform/menu.sql',850820000000000001)]:
             if script(server,main,f'SELECT COUNT(*) FROM base_permission WHERE Id={num}')=='0':script(server,main,file(path))
         if script(server,main,'SELECT COUNT(*) FROM mkt_link_mandate')=='0':
             script(server,main,f"""START TRANSACTION;

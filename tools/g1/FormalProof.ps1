@@ -48,6 +48,7 @@ try{
   if($bind -notmatch '^127\.0\.0\.1:(\d+)$'){throw 'Binding'}
   $servers[$k].port=[int]$Matches[1]
   docker --context desktop-linux inspect $id --format '{{.Id}} {{.Image}} {{.Name}} {{json .HostConfig.Tmpfs}} {{json .NetworkSettings.Ports}}' >> "$dir/instances.txt"
+  if($LASTEXITCODE){throw 'Instance evidence unavailable'}
  }
  foreach($k in 'source','control','ods'){
   $id=$servers[$k].id
@@ -66,8 +67,8 @@ try{
  $mdb=$servers.control.id
  $odb=$servers.ods.id
  $env:PROOF_ODS_UUID=$servers.ods.uuid
- Invoke-ProofSql $sdb (Get-Content database/mysql/g1-local/history.sql -Raw)
- Invoke-ProofSql $sdb (Get-Content database/mysql/g1-local/history.fixture.sql -Raw)
+ Invoke-ProofSql $sdb (Get-Content database/mysql/experiments/collection/access/history.sql -Raw)
+ Invoke-ProofSql $sdb (Get-Content database/mysql/experiments/collection/access/history.fixture.sql -Raw)
  $structure=Invoke-ProofSql $sdb "SELECT COUNT(DISTINCT table_name),COUNT(*) FROM information_schema.columns WHERE table_schema='hwjy_nd_history'; SELECT COUNT(DISTINCT table_name,index_name) FROM information_schema.statistics WHERE table_schema='hwjy_nd_history';"
  if($structure[0] -notmatch '^40\s+516$' -or $structure[1] -ne 84){throw 'Physical history contract'}
  Write-Host 'History DDL tables=40 columns=516 indexes=84 PASS'
@@ -251,14 +252,18 @@ GRANT INSERT,UPDATE(state,attempt_no,holder_id,fencing_token,lease_until,confirm
  foreach($proc in @($apiProcess,$workerProcess,$agentProcess,$webProcess)){
   if($proc -and !$proc.HasExited){$proc.Kill($true);$proc.WaitForExit()}
  }
+ $closingFailed=$false
  foreach($item in $servers.Values){
   if($item.id -match '^[a-f0-9]{64}$' -and (docker --context desktop-linux inspect -f '{{index .Config.Labels "hwjy.formal-proof"}}' $item.id 2>$null) -eq $tag){
    docker --context desktop-linux inspect $item.id --format '{{.Id}} {{json .Mounts}} {{json .HostConfig.Tmpfs}}' >> "$dir/closing.txt"
+   if($LASTEXITCODE){$closingFailed=$true}
    $null=docker --context desktop-linux stop -t 90 $item.id
+   if($LASTEXITCODE){$closingFailed=$true}
    if(docker --context desktop-linux ps -aq --no-trunc --filter "id=$($item.id)"){Write-Warning "Residual $($item.id)"}
   }
  }
  $env:MYSQL_ROOT_PASSWORD=$null
  $env:MYSQL_PWD=$null
 }
+if($closingFailed){throw 'Incomplete shutdown evidence'}
 exit 0

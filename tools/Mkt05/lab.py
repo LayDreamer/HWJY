@@ -2,10 +2,15 @@ if not __debug__: raise RuntimeError("Safety checks require normal Python execut
 """Unified V2.10 local candidate. Run only in its own worktree. No external services."""
 from pathlib import Path
 import json,os,re,secrets,subprocess as sp,sys,time,hashlib
-root=Path.cwd().resolve()
+# Frozen replay. Never attach this legacy harness to the retained service from another checkout.
+root=Path(__file__).resolve().parents[2]
+if root != Path.cwd().resolve() or root.parent.is_junction() or root.is_junction():
+    raise RuntimeError('Dedicated historical checkout required')
 rt=root.parent/'Runtime'
 private=rt/'private'
 assert root==Path(__file__).resolve().parents[2] and root.parts[-3:]==('Worktrees','HWJY-V210-INT-01','Source') and private.is_dir()
+if rt.is_junction() or private.is_junction() or private.resolve().parent != rt:
+    raise RuntimeError('Dedicated runtime required')
 assert not os.getenv('DOCKER_HOST') and not os.getenv('HWJY_FORMAL_PROFILE')
 name='hwjyv210int01r1'
 def run(*args,data='',silent=False):
@@ -60,7 +65,7 @@ def seed(uid):
         conf=dict(kind='PUB',log='admincore_host_log',main='admincore_host',migrator='hwjy_migrate',password=key('migrate'),port='33307',manifest=manifest,uuid=uid,admin=key('admin'),actor=actor,actorKey=key(actor),uid=str(705220000000100+i),org=dep,role=role,grants=' p.Id BETWEEN 726122930100010 AND '+('726122930100027' if i==6 else '726122930100023'),seed=extra)
         print(actor,run('run','--rm','--pull=never','--label','hwjy.task=HWJY-V210-INT-01','--label','hwjy.use=R1-temp-seed','--network',name+'_default','-i','-e','DOTNET_ENVIRONMENT=Development','-v',bind(rt/'seed','/seed'),'-v',bind(root/'database','/app/database'),'-v',bind(host/'InitData','/app/src/modules/admin/ZhonTai.Admin.Host/InitData'),'-w','/app',base,'dotnet','/seed/Seed.dll','install',data=json.dumps(conf),silent=True)[-14:])
 def migrate():
-    folder=root/'database/mysql/mkt05'
+    folder=root/'database/mysql/experiments/marketing/campaign'
     def count():return sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'mkt!_210!_%' ESCAPE '!'")
     assert count()=='0'
     pins=json.loads((folder/'manifest.json').read_text('utf8'))

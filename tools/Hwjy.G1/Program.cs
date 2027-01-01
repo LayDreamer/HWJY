@@ -31,7 +31,7 @@ try
             Environment.GetEnvironmentVariable("HWJY_LOCAL_DEMO")=="synthetic-v1":
             using(var ods=target.Open(cfg.Ods,"g1_migrate"))
             {
-                var folder=Path.GetFullPath("database/mysql/g1-local");
+                var folder=Path.GetFullPath("database/mysql/experiments/collection/access");
                 var plan=Path.Combine(folder,"ods.v6.json");
                 var executor=new ZhonTai.Admin.Core.Db.P0MigrationExecutor(target.Connection(cfg.Ods,"g1_migrate"),folder);
                 executor.Apply(plan,"HWJY-LOCAL-DEMO");

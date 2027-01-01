@@ -73,6 +73,8 @@ public sealed class P0MigrationManifestEntry
             throw new InvalidOperationException("A P0 migration entry is missing Version, Path, or Checksum.");
         }
 
+        Path = ResolveLegacy(root, Path);
+        if (RollbackPath != null) RollbackPath = ResolveLegacy(root, RollbackPath);
         VerifiedSql = ValidateFile(root, Path, Checksum, "migration");
         // Apply and Recover both use Forward. Renaming the approved .301 down file does
         // not make its verified bytes eligible for either operation.
@@ -90,15 +92,53 @@ public sealed class P0MigrationManifestEntry
         ValidateFile(root, RollbackPath, RollbackChecksum, "rollback");
     }
 
+    // Pinned manifests retain their original bytes. Old packages still use their own files.
+    private static string ResolveLegacy(string root, string file)
+    {
+        if (File.Exists(System.IO.Path.Combine(root, file))) return file;
+        return file switch
+        {
+            "code-trace/001.down.sql" => "mysql/experiments/traceability/001.down.sql",
+            "code-trace/001.up.sql" => "mysql/experiments/traceability/001.up.sql",
+            "code-trace/lab.sql" => "mysql/experiments/traceability/lab.sql",
+            "mysql/a04/unit.down.sql" => "mysql/experiments/product/units/unit.down.sql",
+            "a04/unit.down.sql" => "experiments/product/units/unit.down.sql",
+            "mysql/a04/unit.sql" => "mysql/experiments/product/units/unit.sql",
+            "a04/unit.sql" => "experiments/product/units/unit.sql",
+            "mysql/a05-local/stocktake.down.sql" => "mysql/experiments/inventory/stocktake.down.sql",
+            "a05-local/stocktake.down.sql" => "experiments/inventory/stocktake.down.sql",
+            "mysql/a05-local/stocktake.sql" => "mysql/experiments/inventory/stocktake.sql",
+            "a05-local/stocktake.sql" => "experiments/inventory/stocktake.sql",
+            "mysql/channel-local/channel.down.sql" => "mysql/experiments/channel/channel.down.sql",
+            "channel-local/channel.down.sql" => "experiments/channel/channel.down.sql",
+            "mysql/channel-local/channel.sql" => "mysql/experiments/channel/channel.sql",
+            "channel-local/channel.sql" => "experiments/channel/channel.sql",
+            "mysql/g2/messages.down.sql" => "mysql/experiments/messaging/messages.down.sql",
+            "g2/messages.down.sql" => "experiments/messaging/messages.down.sql",
+            "mysql/g2/messages.sql" => "mysql/experiments/messaging/messages.sql",
+            "g2/messages.sql" => "experiments/messaging/messages.sql",
+            "mysql/m02-local/main.down.sql" => "mysql/experiments/marketing/design/main.down.sql",
+            "m02-local/main.down.sql" => "experiments/marketing/design/main.down.sql",
+            "mysql/m02-local/main.sql" => "mysql/experiments/marketing/design/main.sql",
+            "m02-local/main.sql" => "experiments/marketing/design/main.sql",
+            _ => file
+        };
+    }
+
     private string ValidateFile(string root, string relativePath, string expectedChecksum, string artifactKind)
     {
         var fullRoot = System.IO.Path.GetFullPath(root);
         var file = System.IO.Path.GetFullPath(System.IO.Path.Combine(fullRoot, relativePath));
-        if (!file.StartsWith(fullRoot + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (System.IO.Path.IsPathRooted(relativePath) || relativePath.Split('/', '\\').Contains("..") ||
+            !file.StartsWith(fullRoot + System.IO.Path.DirectorySeparatorChar, comparison) || !File.Exists(file))
         {
             throw new InvalidOperationException($"P0 {artifactKind} file is unavailable: {relativePath}.");
         }
 
+        for (var part = file; part != fullRoot; part = System.IO.Path.GetDirectoryName(part))
+            if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("Linked migration path.");
         var bytes = File.ReadAllBytes(file);
         var checksum = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         if (!string.Equals(checksum, expectedChecksum, StringComparison.OrdinalIgnoreCase))
@@ -135,6 +175,20 @@ public sealed class P0MigrationExecutor
         _manifestRoot = System.IO.Path.GetFullPath(manifestRoot);
     }
 
+    // Optional managed profile. Guards run on the same physical session, after GET_LOCK
+    // and before even creating history. Existing installer entry points keep their guards.
+    private readonly P0MigrationManifest _profile;
+    private readonly Action<MySqlConnection> _guard;
+    private readonly Action<MySqlConnection, string> _afterSql;
+
+    public P0MigrationExecutor(string connectionString, string root, P0MigrationManifest profile,
+        Action<MySqlConnection> guard, Action<MySqlConnection, string> afterSql) : this(connectionString, root)
+    {
+        _profile = profile ?? throw new ArgumentNullException(nameof(profile));
+        _guard = guard ?? throw new ArgumentNullException(nameof(guard));
+        _afterSql = afterSql;
+    }
+
     /// <summary>Reads release state only; it never creates the migration history table.</summary>
     public P0MigrationPlan Plan(string manifestPath)
     {
@@ -166,6 +220,7 @@ public sealed class P0MigrationExecutor
         var entries = LoadForward(manifestPath);
         using var connection = OpenConnection();
         using var lease = AcquireLock(connection);
+        _guard?.Invoke(connection);
         EnsureHistory(connection);
         var history = ReadHistory(connection);
         ValidateHistory(entries, history);
@@ -182,12 +237,13 @@ public sealed class P0MigrationExecutor
             try
             {
                 ExecuteNonQuery(connection, entry.VerifiedSql);
+                _afterSql?.Invoke(connection, entry.Version);
                 MarkSucceeded(connection, entry.Version, appliedBy);
                 applied.Add(entry.Version);
             }
             catch (Exception exception)
             {
-                MarkFailed(connection, entry.Version, exception.Message);
+                MarkFailed(connection, entry.Version, _profile == null ? exception.Message : exception.GetType().Name);
                 throw;
             }
         }
@@ -206,6 +262,7 @@ public sealed class P0MigrationExecutor
 
         using var connection = OpenConnection();
         using var lease = AcquireLock(connection);
+        _guard?.Invoke(connection);
         var history = ReadHistory(connection);
         if (history.ContainsKey(CatalogVersion))
             throw new InvalidOperationException("PUB-01 trial history cannot be rolled back by the generic release tool.");
@@ -305,6 +362,7 @@ public sealed class P0MigrationExecutor
 
         using var connection = OpenConnection();
         using var lease = AcquireLock(connection);
+        _guard?.Invoke(connection);
         EnsureHistory(connection);
         var history = ReadHistory(connection);
         if (!history.TryGetValue(version, out var current)
@@ -317,16 +375,17 @@ public sealed class P0MigrationExecutor
         try
         {
             ExecuteNonQuery(connection, entry.VerifiedSql);
+            _afterSql?.Invoke(connection, version);
             MarkSucceeded(connection, version, appliedBy);
         }
         catch (Exception exception)
         {
-            MarkFailed(connection, version, exception.Message);
+            MarkFailed(connection, version, _profile == null ? exception.Message : exception.GetType().Name);
             throw;
         }
     }
 
-    private IReadOnlyList<P0MigrationManifestEntry> LoadForward(string manifestPath) => P0MigrationManifest.Load(manifestPath).Forward(_manifestRoot);
+    private IReadOnlyList<P0MigrationManifestEntry> LoadForward(string manifestPath) => (_profile ?? P0MigrationManifest.Load(manifestPath)).Forward(_manifestRoot);
 
     private MySqlConnection OpenConnection()
     {

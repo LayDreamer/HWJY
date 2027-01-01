@@ -2,7 +2,14 @@
 # Only the synthetic R1 Sandbox created for the dedicated Data02 checkout.
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
-if((Get-Location).Path -ne 'D:\Code\HWJY\Worktrees\HWJY-DATA-BATCH-02\Source' -or
+. "$PSScriptRoot/../environment/paths.ps1"
+$layout=Get-Layout $PWD.Path
+$common=git rev-parse --path-format=absolute --git-common-dir
+if($LASTEXITCODE -or !$common){throw 'Missing Git identity'}
+$project=Split-Path (Split-Path $common)
+$expected=Join-Path $project 'Worktrees' 'HWJY-DATA-BATCH-02' 'Source'
+if($layout.Root -ne $expected -or $layout.Root -ne [IO.Path]::GetFullPath("$PSScriptRoot/../..") -or
+    $layout.Runtime -ne (Join-Path (Split-Path $expected) 'Runtime') -or
     $env:HWJY_G1_LAB_SLOT -cne 'r1' -or $env:HWJY_G1_ACCEPT_SLOT -cne 'parallel'){throw 'Isolation'}
 $Lab=$true
 . ./tools/g1/Local.ps1
@@ -17,8 +24,8 @@ function Read-DataMain([string]$Sql){Invoke-LocalSql main $Sql g1_migrate hwjy_g
 function Read-DataOds([string]$Sql){Invoke-LocalSql ods $Sql g1_migrate hwjy_g1_capture}
 $binary='tools/Hwjy.G1/bin/R1/Release/net10.0/Hwjy.G1.dll'
 if((Read-DataMain "SELECT IS_FREE_LOCK('hwjy-g103-worker')") -ne '1'){throw 'Busy'}
-if(Read-DataMain (Get-Content database/mysql/data02/20261231.902.check.sql -Raw)){throw 'Data migration preflight'}
-Read-DataMain (Get-Content database/mysql/data02/20261231.902.up.sql -Raw)
+if(Read-DataMain (Get-Content database/mysql/experiments/collection/scheduler/20261231.902.check.sql -Raw)){throw 'Data migration preflight'}
+Read-DataMain (Get-Content database/mysql/experiments/collection/scheduler/20261231.902.up.sql -Raw)
 foreach($phase in 'data02-published','governing','after-main'){
     $job=Read-DataMain "INSERT INTO int_nd_task(org_id,alias_name,kind,state,period_sec,due_at,actor,selection)
       VALUES(726122800001001,'b_master','backfill','Queued',0,UTC_TIMESTAMP(6),726122800002001,JSON_OBJECT('Table','Product','First','1','Last','1')); SELECT LAST_INSERT_ID();"
@@ -45,9 +52,9 @@ function Test-DataReplay([bool]$Corrupt){
     $id=Read-DataMain "INSERT INTO int_nd_task(org_id,alias_name,kind,state,period_sec,due_at,actor,run_id)
         VALUES(726122800001001,'b_master','replay','Queued',0,UTC_TIMESTAMP(6),726122800002001,$round);SELECT LAST_INSERT_ID()"
     & dotnet $binary tick
+    if($LASTEXITCODE -and !$Corrupt){throw "Replay process failed"}
     $result=Read-DataMain "SELECT CONCAT(state,IFNULL(last_error,'')) FROM int_nd_task WHERE id=$id"
     if($Corrupt){
-        if(!$LASTEXITCODE -and $result -ne 'FailedG1.Replay'){throw "Alteration missed $result"}
         if($result -ne 'FailedG1.Replay'){throw "Wrong failure $result"}
         Read-DataMain "UPDATE int_nd_task SET state='Cancelled' WHERE id=$id AND state='Failed'"
     }elseif($result -ne 'Done'){throw "Replay $result"}
@@ -112,6 +119,7 @@ foreach($fault in 'scope','policy','later'){
     }
     Read-DataMain "UPDATE int_nd_task SET heartbeat=UTC_TIMESTAMP(6)-INTERVAL 100 SECOND WHERE id=$old AND fence=1 AND state='Running'"
     & dotnet $binary tick
+    if($LASTEXITCODE -and $fault -eq 'later'){throw "Late replay process failed"}
     if($fault -ne 'later'){
         if((Read-DataMain "SELECT COUNT(*) FROM int_nd_task WHERE id=$old AND state='Failed' AND last_error='$expected' AND fence=2") -ne '1'){throw "Not fenced $fault"}
         Read-DataMain "UPDATE int_nd_task SET state='Cancelled' WHERE id=$old AND state='Failed'"

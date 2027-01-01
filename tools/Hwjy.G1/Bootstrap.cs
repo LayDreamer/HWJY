@@ -13,7 +13,7 @@ internal sealed class Bootstrap(LocalTarget env)
     private readonly RuntimeSettings cfg = env.Settings;
     private const string Migration = "g1_migrate";
     private static readonly string Root = Path.GetFullPath("database/mysql");
-    private static readonly string Local = Path.Combine(Root, "g1-local");
+    private static readonly string Local = Path.Combine(Root, "experiments/collection/access");
 
     public async Task Initialize()
     {
